@@ -1,18 +1,17 @@
 {
-  "iniciado_em_utc": "2026-11-28T17:35:12+00:00",
-  "iniciado_em_brt": "2026-11-28T14:35:12-03:00",
+  "iniciado_em_utc": "2026-11-30T22:38:59+00:00",
+  "iniciado_em_brt": "2026-11-30T19:38:59-03:00",
   "modo": "diario",
-  "inicio": "2026-11-21",
-  "fim_exclusivo": "2026-11-28",
-  "status": "ok",
-  "etapa_falhou": null,
-  "erro": null,
+  "inicio": "2026-11-23",
+  "fim_exclusivo": "2026-11-30",
+  "status": "falha",
+  "etapa_falhou": "ingestao",
+  "erro": "FalhaEtapa: tickers com falha: ['GOOGL'] rebaixa: []",
   "linhas_silver": 29754,
-  "linhas_fato": 29700,
+  "linhas_fato": null,
   "tickers_ok": [
     "AAPL",
     "BBAS3.SA",
-    "GOOGL",
     "ITUB4.SA",
     "MGLU3.SA",
     "MSFT",
@@ -21,25 +20,20 @@
     "VALE3.SA",
     "WEGE3.SA"
   ],
-  "tickers_falha": {},
+  "tickers_falha": {
+    "GOOGL": "retorno vazio pra este ticker"
+  },
   "dbt": {
-    "pass": 44,
-    "warn": 1,
+    "pass": 0,
+    "warn": 0,
     "error": 0,
     "skip": 0
   },
   "duracao_s": {
-    "ingestao": 1.777,
-    "dbt": 7.643,
-    "export": 0.093,
-    "total": 9.513
+    "ingestao": 1.578,
+    "total": 1.578
   },
-  "commit_sha": "88dec0a0054b6a45dc3c8f76a1e86809ed79fd2f",
-  "run_url": "https://github.com/Daviramos7/stock_data_pipeline/actions/runs/46171203171",
-  "falhas_rebaixa": {},
-  "linhas_gold": {
-    "fato_cotacao_diaria": 29700,
-    "dim_ativo": 10,
-    "dim_calendario": 9496
-  }
+  "commit_sha": "c82e2d499fbb0024542d6897c96d9a140b081d4b",
+  "run_url": "https://github.com/Daviramos7/stock_data_pipeline/actions/runs/46529056793",
+  "falhas_rebaixa": {}
 }
