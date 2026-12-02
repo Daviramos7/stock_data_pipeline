@@ -7,10 +7,14 @@ name: pipeline
 
 on:
   schedule:
-    # 09:17 UTC = 06:17 BRT (o Brasil não tem horário de verão desde 2019), seg a sáb.
-    # Pega os pregões fechados do dia anterior: sábado cobre a sexta; domingo não roda.
-    # Minuto quebrado de propósito: o GitHub atrasa ou descarta jobs agendados no pico das :00.
+    # 3 disparos seg–sáb: 06:17, 09:47 e 13:17 BRT (09:17, 12:47 e 16:17 UTC; Brasil sem horário de verão).
+    # O cron único das 09:17 UTC atrasou ~10 h em 4 dias seguidos (23/11 18:28, 24/11 17:12,
+    # 25/11 16:20 e 26/11 16:03 BRT). Assim que um disparo conclui com ok no dia (BRT), os demais
+    # veem `ja-rodou = pular` e terminam sem orquestrar, publicar nem commitar (docs/fase5/orquestracao.md).
+    # Minutos quebrados de propósito: o GitHub atrasa ou descarta jobs agendados no pico das :00.
     - cron: "17 9 * * 1-6"
+    - cron: "47 12 * * 1-6"
+    - cron: "17 16 * * 1-6"
   workflow_dispatch:
     inputs:
       modo:
@@ -26,6 +30,10 @@ on:
         description: "backfill: último dia, inclusivo, AAAA-MM-DD (vazio = ontem)"
         type: string
         default: ""
+      forcar:
+        description: "forçar execução mesmo se já rodou com sucesso hoje (BRT)"
+        type: boolean
+        default: false
       simular_falha:
         description: "teste do alerta: a ingestão falha de propósito (abre a Issue de erro, job vermelho)"
         type: boolean
@@ -47,10 +55,12 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: data-latest
       # Inputs só entram nos scripts via env (nunca interpolados direto no shell).
+      EVENTO: ${{ github.event_name }}
       MODO: ${{ inputs.modo || 'diario' }}
       INICIO: ${{ inputs.inicio }}
       FIM: ${{ inputs.fim }}
-      # Só vale no disparo manual; no agendado `inputs` vem vazio e isto fica false.
+      # Só valem no disparo manual; no agendado `inputs` vem vazio e ficam false.
+      FORCAR: ${{ github.event_name == 'workflow_dispatch' && inputs.forcar || false }}
       SIMULAR_FALHA: ${{ github.event_name == 'workflow_dispatch' && inputs.simular_falha || false }}
     steps:
       - uses: actions/checkout@v4
@@ -83,12 +93,29 @@ jobs:
             tar -xzf _estado/bronze.tar.gz -C data
             mv _estado/silver.parquet data/silver/cotacoes.parquet
             echo "estado baixado: $(find data/bronze -name '*.parquet' | wc -l) partições de bronze"
+            if grep -qx 'last_run.json' _estado/assets.txt; then
+              gh release download "$TAG" --dir _estado --pattern last_run.json
+            fi
           else
             echo "::warning::Release '$TAG' ou assets de estado ausentes: 1ª execução, forçando backfill desde 2015-01-01."
             { echo "MODO=backfill"; echo "INICIO=2015-01-01"; } >> "$GITHUB_ENV"
           fi
 
+      - name: Verificar se já rodou hoje
+        id: checar
+        run: |
+          args=(ja-rodou --last-run _estado/last_run.json --evento "$EVENTO" --modo "$MODO")
+          if [ "$FORCAR" = "true" ] || [ "$SIMULAR_FALHA" = "true" ]; then
+            args+=(--forcar)
+          fi
+          decisao=$(python -m stock_pipeline.pipeline.cli "${args[@]}")
+          echo "decisao=$decisao" >> "$GITHUB_OUTPUT"
+          if [ "$decisao" = "pular" ]; then
+            echo "já atualizado hoje, nada a fazer"
+          fi
+
       - name: Orquestrar
+        if: success() && steps.checar.outputs.decisao != 'pular'
         run: |
           args=(--data-dir data orquestrar --modo "$MODO")
           [ -n "$INICIO" ] && args+=(--inicio "$INICIO")
@@ -98,7 +125,7 @@ jobs:
           python -m stock_pipeline.pipeline.cli "${args[@]}"
 
       - name: Publicar na Release (só com data/PUBLICAR)
-        if: success() && github.ref == 'refs/heads/main'
+        if: success() && steps.checar.outputs.decisao != 'pular' && github.ref == 'refs/heads/main'
         run: |
           if [ ! -f data/PUBLICAR ]; then
             echo "::error::orquestrador saiu 0 mas não criou data/PUBLICAR"; exit 1
@@ -148,7 +175,7 @@ jobs:
       # Roda mesmo com o Orquestrar vermelho (é aí que mais importa) e nunca derruba o job
       # por si: o vermelho continua vindo do Orquestrar. Ciclo de vida: docs/fase6/alertas.md.
       - name: Alertas
-        if: always() && github.ref == 'refs/heads/main'
+        if: always() && steps.checar.outputs.decisao != 'pular' && github.ref == 'refs/heads/main'
         continue-on-error: true
         run: |
           python -m stock_pipeline.pipeline.cli --data-dir data alertas --saida data/alertas.json             || echo "::warning::coletor de alertas falhou"
@@ -164,7 +191,7 @@ jobs:
           fi
 
       - name: Commitar status/last_run.json na main
-        if: always() && github.ref == 'refs/heads/main'
+        if: always() && steps.checar.outputs.decisao != 'pular' && github.ref == 'refs/heads/main'
         run: |
           mkdir -p status
           if [ -f data/last_run.json ]; then
