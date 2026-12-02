@@ -22,19 +22,18 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
-from zoneinfo import ZoneInfo
 
 import pyarrow.parquet as pq
 
 from . import gold
 from .fetch import janela_diaria
+from .ja_rodou import BRT, hoje_brt
 from .silver import caminho_silver
 
 log = logging.getLogger(__name__)
 
 RAIZ = Path(__file__).resolve().parents[3]
 DIR_DBT = RAIZ / "dbt"
-BRT = ZoneInfo("America/Sao_Paulo")
 INICIO_BACKFILL = date(2015, 1, 1)  # ADR-001, decisão 8
 LOOKBACK_DIAS = 7
 ETAPAS = ("ingestao", "dbt", "export")
@@ -133,7 +132,8 @@ def dbt_padrao(ctx: Contexto) -> None:
     run_results = alvo / "run_results.json"
     run_results.unlink(missing_ok=True)  # nunca contar o resultado de uma rodada velha
     cmd = [_executavel_dbt(), "build", "--profiles-dir", ".",
-           "--target-path", str(alvo), "--log-path", str(base / "_dbt" / "logs")]
+           "--target-path", str(alvo), "--log-path", str(base / "_dbt" / "logs"),
+           "--vars", f"{{hoje: '{ctx.hoje.isoformat()}'}}"]
     proc = subprocess.run(cmd, cwd=DIR_DBT, env=env, text=True, encoding="utf-8",
                           errors="replace", capture_output=True)
     sys.stdout.write(proc.stdout)
@@ -190,10 +190,10 @@ def orquestrar(base: Path, *, modo: str, inicio: date | None = None, fim: date |
     caminho_publicar(base).unlink(missing_ok=True)
     env = os.environ if env is None else env
     agora = agora or (lambda: datetime.now(timezone.utc))
-    hoje = hoje or date.today()
 
     t0 = time.perf_counter()
     instante = agora().astimezone(timezone.utc)
+    hoje = hoje or hoje_brt(instante)
     ini, fim_excl = janela(modo, hoje, inicio, fim)
     ctx = Contexto(base=base, modo=modo, inicio=ini, fim_exclusivo=fim_excl, hoje=hoje)
     ctx.resultado.update({

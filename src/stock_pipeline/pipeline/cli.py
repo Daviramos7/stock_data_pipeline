@@ -4,6 +4,7 @@
     python -m stock_pipeline.pipeline.cli backfill --inicio 2015-01-01 --fim 2026-11-21
     python -m stock_pipeline.pipeline.cli orquestrar --modo diario|backfill [--inicio --fim]
     python -m stock_pipeline.pipeline.cli alertas --saida data/alertas.json
+    python -m stock_pipeline.pipeline.cli ja-rodou --last-run data/last_run.json --evento schedule --modo diario
 
 `orquestrar --simular-falha` faz a ingestão falhar de propósito (teste do alerta da Fase 6).
 `alertas` (Fase 6) lê last_run.json + run_results.json do dbt e grava a lista de alertas;
@@ -26,6 +27,7 @@ from ..config import TICKER_MAP
 from .acoes_corporativas import detectar_novas, rebaixar_historicos
 from .bronze import gravar_bronze
 from .fetch import FalhaDownload, baixar_bruto, fim_exclusivo_seguro, janela_diaria
+from .ja_rodou import decidir_arquivo, hoje_brt
 from .run_log import registrar
 from .silver import construir_silver, ler_silver
 
@@ -37,7 +39,7 @@ def executar(base: Path, *, modo: str, inicio: date, fim: date, hoje: date | Non
              tickers=None, fetcher=None, sleep=None) -> dict:
     """Roda uma ingestão [inicio, fim) e reconstrói o silver. `fim` é exclusivo."""
     t0 = time.perf_counter()
-    hoje = hoje or date.today()
+    hoje = hoje or hoje_brt()
     tickers = list(tickers or TICKERS)
     fim = fim_exclusivo_seguro(fim, hoje)
     extra = {"sleep": sleep} if sleep else {}
@@ -114,9 +116,23 @@ def main(argv=None) -> int:
     al.add_argument("--run-results", type=Path,
                     help="padrão: <data-dir>/_dbt/target/run_results.json (onde o orquestrador grava)")
     al.add_argument("--warehouse", type=Path, help="padrão: <data-dir>/warehouse.duckdb")
+    jr = sub.add_parser("ja-rodou", help="imprime 'rodar' ou 'pular' conforme o last_run.json em BRT")
+    jr.add_argument("--last-run", type=Path, help="padrão: <data-dir>/last_run.json")
+    jr.add_argument("--evento", default="schedule", help="evento do Actions (ex.: schedule, workflow_dispatch)")
+    jr.add_argument("--modo", choices=["diario", "backfill"], default="diario")
+    jr.add_argument("--forcar", action="store_true", help="sempre devolve 'rodar'")
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    if args.comando == "ja-rodou":
+        decisao = decidir_arquivo(
+            args.last_run or args.data_dir / "last_run.json",
+            evento=args.evento,
+            modo=args.modo,
+            forcar=args.forcar,
+        )
+        print(decisao)
+        return 0
     if args.comando == "alertas":
         from .alertas import gerar
 
@@ -137,7 +153,7 @@ def main(argv=None) -> int:
                                **extra)
         print(json.dumps(resultado, ensure_ascii=False, indent=2))
         return 0 if resultado["status"] == "ok" else 1
-    hoje = date.today()
+    hoje = hoje_brt()
     if args.comando == "diario":
         inicio, fim = janela_diaria(hoje, LOOKBACK_DIAS)
     else:
