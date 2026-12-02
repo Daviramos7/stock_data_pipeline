@@ -1,17 +1,21 @@
 """leitura_gold: formato, filtro de datas, ticker inexistente, gold quebrado (sem rede)."""
+from datetime import date
 import urllib.error
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from gold_fixture import LAST_RUN, escrever_gold, montar_fato
+from gold_fixture import LAST_RUN, escrever_gold, montar_dim_calendario, montar_fato
 from stock_pipeline import leitura_gold
 from stock_pipeline.indicators import processar_indicadores
 from stock_pipeline.leitura_gold import (
     COLUNAS_APP,
     GoldIndisponivel,
+    LIMITE_ATRASO_PREGOES,
+    carregar_calendario,
     carregar_gold,
+    pregoes_atrasados,
     serie_do_ticker,
     ultima_data_por_bolsa,
 )
@@ -169,3 +173,75 @@ def test_http_segunda_tentativa_salva(monkeypatch, gold_dir):
     monkeypatch.setattr(leitura_gold, "ESPERA_ENTRE_TENTATIVAS_S", 0)
     fato, dim, last_run = carregar_gold("https://exemplo.invalido/data-latest")
     assert len(fato) == 3000 and last_run == LAST_RUN
+
+
+def test_carregar_calendario_valido(gold_dir):
+    cal = carregar_calendario(str(gold_dir))
+    assert cal is not None
+    assert {"bolsa", "data", "eh_pregao"} <= set(cal.columns)
+    assert pd.api.types.is_datetime64_any_dtype(cal["data"])
+
+
+def test_carregar_calendario_ausente_devolve_none(tmp_path):
+    escrever_gold(tmp_path, dim_calendario=None)
+    assert carregar_calendario(str(tmp_path)) is None
+
+
+def test_carregar_calendario_corrompido_ou_sem_coluna_devolve_none(tmp_path):
+    escrever_gold(tmp_path)
+    (tmp_path / "dim_calendario.parquet").write_bytes(b"corrompido")
+    assert carregar_calendario(str(tmp_path)) is None
+
+    escrever_gold(tmp_path, dim_calendario=montar_dim_calendario().drop(columns=["eh_pregao"]))
+    assert carregar_calendario(str(tmp_path)) is None
+
+
+def test_pregoes_atrasados_sem_atraso_e_hoje_nao_conta():
+    cal = montar_dim_calendario("2026-11-16", "2026-11-30")
+    # ultima quinta 19/11, hoje sexta 20/11 (pregão na NYSE): hoje não conta -> 0
+    assert pregoes_atrasados(cal, "NYSE-NASDAQ", date(2026, 11, 19), date(2026, 11, 20)) == 0
+
+
+def test_pregoes_atrasados_um_pregao_abaixo_do_limite():
+    cal = montar_dim_calendario("2026-11-16", "2026-11-30")
+    # ultima sexta 20/11, hoje terça 24/11 -> só segunda 23/11 conta -> 1 (sem aviso)
+    atraso = pregoes_atrasados(cal, "NYSE-NASDAQ", date(2026, 11, 20), date(2026, 11, 24))
+    assert atraso == 1
+    assert atraso < LIMITE_ATRASO_PREGOES
+
+
+def test_pregoes_atrasados_dois_pregoes_atinge_limite():
+    cal = montar_dim_calendario("2026-11-16", "2026-11-30")
+    # ultima sexta 20/11, hoje quarta 25/11 -> seg 23 e ter 24 -> 2 (aviso)
+    atraso = pregoes_atrasados(cal, "NYSE-NASDAQ", date(2026, 11, 20), date(2026, 11, 25))
+    assert atraso == 2
+    assert atraso >= LIMITE_ATRASO_PREGOES
+
+
+def test_pregoes_atrasados_fim_de_semana_nao_conta():
+    cal = montar_dim_calendario("2026-11-16", "2026-11-30")
+    # sexta 20/11 até segunda 23/11: sáb 21 e dom 22 não contam, seg 23 (hoje) não conta -> 0
+    assert pregoes_atrasados(cal, "NYSE-NASDAQ", date(2026, 11, 20), date(2026, 11, 23)) == 0
+
+
+def test_pregoes_atrasados_feriado_nao_conta():
+    cal = montar_dim_calendario("2026-11-16", "2026-11-30")
+    # B3: sexta 20/11 é feriado (eh_pregao=False); sáb 21 e dom 22 idem -> 0 na segunda 23/11
+    assert pregoes_atrasados(cal, "B3", date(2026, 11, 19), date(2026, 11, 23)) == 0
+    # Na terça 24/11, só segunda 23/11 conta -> 1
+    assert pregoes_atrasados(cal, "B3", date(2026, 11, 19), date(2026, 11, 24)) == 1
+    # NYSE-NASDAQ: quinta 26/11 é Thanksgiving (eh_pregao=False); de 24/11 até 27/11 só 25/11 conta
+    assert pregoes_atrasados(cal, "NYSE-NASDAQ", date(2026, 11, 24), date(2026, 11, 27)) == 1
+
+
+def test_pregoes_atrasados_hoje_igual_ou_anterior_a_ultima():
+    cal = montar_dim_calendario("2026-11-16", "2026-11-30")
+    assert pregoes_atrasados(cal, "B3", date(2026, 11, 19), date(2026, 11, 19)) == 0
+    assert pregoes_atrasados(cal, "B3", date(2026, 11, 23), date(2026, 11, 19)) == 0
+
+
+def test_pregoes_atrasados_aceita_timestamp_e_separa_bolsa():
+    cal = montar_dim_calendario("2026-11-16", "2026-11-30")
+    # 20/11 é pregão na NYSE-NASDAQ mas feriado na B3
+    assert pregoes_atrasados(cal, "B3", pd.Timestamp("2026-11-19"), date(2026, 11, 23)) == 0
+    assert pregoes_atrasados(cal, "NYSE-NASDAQ", pd.Timestamp("2026-11-19"), date(2026, 11, 23)) == 1
