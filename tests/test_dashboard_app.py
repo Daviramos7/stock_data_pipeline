@@ -8,7 +8,8 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from gold_fixture import escrever_gold, montar_fato
+from gold_fixture import LAST_RUN, escrever_gold, montar_fato
+from stock_pipeline import leitura_gold
 from stock_pipeline.formatting import moeda_do_ticker
 
 APP = str(Path(__file__).resolve().parent.parent / "dashboard.py")
@@ -42,8 +43,9 @@ def _textos(elementos):
     return " ".join(e.value for e in elementos)
 
 
-def _abrir(monkeypatch, base, ticker=None):
+def _abrir(monkeypatch, base, ticker=None, hoje=date(2026, 11, 22)):
     monkeypatch.setenv("GOLD_BASE_URL", str(base))
+    monkeypatch.setattr(leitura_gold, "hoje_brt", lambda: hoje)
     at = AppTest.from_file(APP, default_timeout=TIMEOUT).run()
     if ticker:
         at.sidebar.selectbox[0].select(ticker).run()
@@ -136,3 +138,53 @@ def test_periodo_curto_mostra_aviso(monkeypatch, gold_dir, sem_yfinance):
     assert not at.exception, at.exception
     assert any("pelo menos 2 pregões" in w.value for w in at.warning)
     assert len(at.metric) == 0
+
+
+def test_aviso_de_atraso_com_gold_antigo(monkeypatch, gold_dir, sem_yfinance):
+    # Fixture para em 19/11 (B3) e 20/11 (NYSE-NASDAQ); em 30/11 são 5 e 4 pregões sem atualização.
+    at = _abrir(monkeypatch, gold_dir, hoje=date(2026, 11, 30))
+    assert not at.exception, at.exception
+    avisos = [w.value for w in at.warning]
+    url = LAST_RUN["run_url"]
+    assert avisos == [
+        f"Dados da B3 parados desde 19/11/2026 (5 pregões sem atualização). O pipeline pode ter falhado; [veja o último run]({url}).",
+        f"Dados da NYSE-NASDAQ parados desde 20/11/2026 (4 pregões sem atualização). O pipeline pode ter falhado; [veja o último run]({url}).",
+    ]
+
+
+def test_aviso_de_atraso_sem_run_url(monkeypatch, tmp_path, sem_yfinance):
+    escrever_gold(tmp_path, last_run=None)
+    # Em 25/11, ambas as bolsas têm exatamente 2 pregões de atraso (23/11 e 24/11).
+    at = _abrir(monkeypatch, tmp_path, hoje=date(2026, 11, 25))
+    assert not at.exception, at.exception
+    avisos = [w.value for w in at.warning]
+    assert avisos == [
+        "Dados da B3 parados desde 19/11/2026 (2 pregões sem atualização). O pipeline pode ter falhado; veja o último run.",
+        "Dados da NYSE-NASDAQ parados desde 20/11/2026 (2 pregões sem atualização). O pipeline pode ter falhado; veja o último run.",
+    ]
+
+
+@pytest.mark.parametrize("hoje", [date(2026, 11, 22), date(2026, 11, 24)])
+def test_gold_em_dia_ou_um_pregao_sem_aviso_de_atraso(monkeypatch, gold_dir, sem_yfinance, hoje):
+    # 22/11 -> atraso 0; 24/11 -> atraso 1 (só 23/11): nenhum aviso de atraso.
+    at = _abrir(monkeypatch, gold_dir, hoje=hoje)
+    assert not at.exception, at.exception
+    assert not at.warning
+
+
+def test_calendario_ausente_nao_quebra_nem_avisa_atraso(monkeypatch, tmp_path, sem_yfinance):
+    escrever_gold(tmp_path, dim_calendario=None)
+    at = _abrir(monkeypatch, tmp_path, hoje=date(2026, 11, 30))
+    assert not at.exception, at.exception
+    assert not at.warning
+    assert len(at.metric) == 4
+    assert "não foi possível checar atraso" in _textos(at.sidebar.caption)
+
+
+def test_calendario_invalido_nao_quebra_nem_avisa_atraso(monkeypatch, tmp_path, sem_yfinance):
+    escrever_gold(tmp_path)
+    (tmp_path / "dim_calendario.parquet").write_bytes(b"corrompido")
+    at = _abrir(monkeypatch, tmp_path, hoje=date(2026, 11, 30))
+    assert not at.exception, at.exception
+    assert not at.warning
+    assert len(at.metric) == 4

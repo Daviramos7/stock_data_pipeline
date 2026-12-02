@@ -14,9 +14,13 @@ from stock_pipeline.formatting import moeda_do_ticker
 from stock_pipeline.ingestion import baixar_cotacoes
 from stock_pipeline.indicators import processar_indicadores
 from stock_pipeline.charts import criar_grafico_avancado
+from stock_pipeline import leitura_gold
 from stock_pipeline.leitura_gold import (
     GoldIndisponivel,
+    LIMITE_ATRASO_PREGOES,
+    carregar_calendario,
     carregar_gold,
+    pregoes_atrasados,
     serie_do_ticker,
     ultima_data_por_bolsa,
 )
@@ -33,6 +37,11 @@ st.set_page_config(
 @st.cache_data(ttl=1800, show_spinner="Carregando o gold do pipeline...")
 def carregar_gold_cache():
     return carregar_gold()
+
+
+@st.cache_data(ttl=1800)
+def carregar_calendario_cache():
+    return carregar_calendario()
 
 
 @st.cache_data(ttl=3600)
@@ -78,9 +87,26 @@ else:
 st.sidebar.markdown("---")
 st.sidebar.subheader("🗄️ Fonte dos dados")
 if usar_gold:
+    calendario = carregar_calendario_cache()
+    ultimas_por_bolsa = ultima_data_por_bolsa(fato)
+    if calendario is not None:
+        hoje = leitura_gold.hoje_brt()
+        run_url = last_run.get("run_url")
+        acao_run = f"[veja o último run]({run_url})" if run_url else "veja o último run"
+        for bolsa, ultima in sorted(ultimas_por_bolsa.items()):
+            atraso = pregoes_atrasados(calendario, bolsa, ultima, hoje)
+            if atraso >= LIMITE_ATRASO_PREGOES:
+                st.warning(
+                    f"Dados da {bolsa} parados desde {ultima:%d/%m/%Y} "
+                    f"({atraso} pregões sem atualização). "
+                    f"O pipeline pode ter falhado; {acao_run}."
+                )
+
     st.sidebar.markdown("**Fonte:** `gold (pipeline diário)`")
-    for bolsa, ultima in sorted(ultima_data_por_bolsa(fato).items()):
+    for bolsa, ultima in sorted(ultimas_por_bolsa.items()):
         st.sidebar.markdown(f"- Último pregão {bolsa}: **{ultima:%d/%m/%Y}**")
+    if calendario is None:
+        st.sidebar.caption("Calendário indisponível: não foi possível checar atraso.")
     if last_run:
         brt = pd.Timestamp(last_run["iniciado_em_brt"]) if last_run.get("iniciado_em_brt") else None
         horario = f"{brt:%d/%m/%Y %H:%M} BRT" if brt is not None else "?"
