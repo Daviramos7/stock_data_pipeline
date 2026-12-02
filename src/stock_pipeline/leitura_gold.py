@@ -13,9 +13,12 @@ import os
 import time
 import urllib.error
 import urllib.request
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
+
+from stock_pipeline.pipeline.ja_rodou import hoje_brt as hoje_brt
 
 GOLD_BASE_URL_PADRAO = (
     "https://github.com/Daviramos7/stock_data_pipeline/releases/download/data-latest"
@@ -30,6 +33,8 @@ COLUNAS_FATO = {
     "rsi_14", "retorno_diario", "volatilidade_anual",
 }
 COLUNAS_DIM_ATIVO = {"ticker", "nome", "bolsa", "moeda"}
+COLUNAS_DIM_CALENDARIO = {"bolsa", "data", "eh_pregao"}
+LIMITE_ATRASO_PREGOES = 2
 
 # gold -> nome que o app (processar_indicadores / charts) usa hoje.
 # OHLC ajustado + adj_close equivalem ao auto_adjust=True do app antigo.
@@ -136,3 +141,41 @@ def serie_do_ticker(fato: pd.DataFrame, ticker: str, inicio, fim) -> pd.DataFram
 
 def ultima_data_por_bolsa(fato: pd.DataFrame) -> dict[str, pd.Timestamp]:
     return {b: pd.Timestamp(d) for b, d in fato.groupby("bolsa")["data"].max().items()}
+
+
+def carregar_calendario(base: str | None = None) -> pd.DataFrame | None:
+    """Baixa e valida `dim_calendario.parquet`. Devolve `None` se indisponível ou inválido."""
+    base = base or base_url()
+    try:
+        cal = _ler_parquet(
+            _baixar(base, "dim_calendario.parquet"),
+            "dim_calendario",
+            COLUNAS_DIM_CALENDARIO,
+        )
+        cal["data"] = pd.to_datetime(cal["data"])
+        if cal["data"].isna().any() or not pd.api.types.is_bool_dtype(cal["eh_pregao"]):
+            return None
+    except (GoldIndisponivel, ValueError, TypeError):
+        return None
+    return cal
+
+
+def pregoes_atrasados(
+    calendario: pd.DataFrame, bolsa: str, ultima: date, hoje: date
+) -> int:
+    """Conta pregões (`eh_pregao == True`) da bolsa com `ultima < data < hoje`.
+
+    O pregão de `hoje` não entra (ainda não fechou / o pipeline roda de manhã).
+    """
+    ultima_ts = pd.Timestamp(ultima).normalize()
+    hoje_ts = pd.Timestamp(hoje).normalize()
+    if ultima_ts >= hoje_ts:
+        return 0
+    datas = pd.to_datetime(calendario["data"]).dt.normalize()
+    mascara = (
+        (calendario["bolsa"] == bolsa)
+        & calendario["eh_pregao"].eq(True)
+        & (datas > ultima_ts)
+        & (datas < hoje_ts)
+    )
+    return int(datas[mascara].nunique())

@@ -7,6 +7,7 @@ e o preço bruto difere do ajustado (fator_ajuste < 1) para pegar troca de colun
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +17,12 @@ from stock_pipeline.config import TICKER_MAP
 from stock_pipeline.indicators import processar_indicadores
 
 ULTIMA_DATA = {"B3": pd.Timestamp("2026-11-19"), "NYSE-NASDAQ": pd.Timestamp("2026-11-20")}
+FERIADOS_FIXTURE = {
+    "B3": {date(2026, 11, 20)},  # Consciência Negra
+    "NYSE-NASDAQ": {date(2026, 11, 26)},  # Thanksgiving
+}
 PREGOES = 300
+_PADRAO = object()
 
 LAST_RUN = {
     "iniciado_em_utc": "2026-11-22T18:16:59+00:00",
@@ -85,12 +91,37 @@ def montar_dim_ativo() -> pd.DataFrame:
     ])
 
 
-def escrever_gold(destino: Path, fato: pd.DataFrame | None = None,
-                  dim_ativo: pd.DataFrame | None = None, last_run: dict | None = LAST_RUN) -> Path:
+def montar_dim_calendario(
+    inicio: str = "2025-01-01", fim: str = "2026-12-31"
+) -> pd.DataFrame:
+    datas = [d.date() for d in pd.date_range(inicio, fim, freq="D")]
+    linhas = []
+    for bolsa in sorted(ULTIMA_DATA):
+        feriados = FERIADOS_FIXTURE.get(bolsa, set())
+        for d in datas:
+            linhas.append({
+                "bolsa": bolsa,
+                "data": d,
+                "eh_pregao": (d.weekday() < 5) and (d not in feriados),
+            })
+    return pd.DataFrame(linhas)
+
+
+def escrever_gold(
+    destino: Path,
+    fato: pd.DataFrame | None = None,
+    dim_ativo: pd.DataFrame | None = None,
+    last_run: dict | None = LAST_RUN,
+    dim_calendario: pd.DataFrame | None | object = _PADRAO,
+) -> Path:
     destino = Path(destino)
     destino.mkdir(parents=True, exist_ok=True)
     (montar_fato() if fato is None else fato).to_parquet(destino / "fato_cotacao_diaria.parquet")
     (montar_dim_ativo() if dim_ativo is None else dim_ativo).to_parquet(destino / "dim_ativo.parquet")
+    if dim_calendario is _PADRAO:
+        montar_dim_calendario().to_parquet(destino / "dim_calendario.parquet")
+    elif dim_calendario is not None:
+        dim_calendario.to_parquet(destino / "dim_calendario.parquet")
     if last_run is not None:
         (destino / "last_run.json").write_text(json.dumps(last_run), encoding="utf-8")
     return destino
