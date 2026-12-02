@@ -6,17 +6,20 @@ Release fixa + `last_run.json` commitado) e 5 (só pregão fechado).
 ## 1. Fluxo
 
 ```
-cron 09:17 UTC seg–sáb ─┐
-workflow_dispatch ──────┴─> job `pipeline` (ubuntu-latest, timeout 20 min, concurrency "pipeline")
+crons 09:17 / 12:47 / 16:17 UTC seg–sáb ─┐
+workflow_dispatch (manual / externo) ────┴─> job `pipeline` (ubuntu-latest, timeout 20 min, concurrency "pipeline")
    │
    ├─ checkout → Python 3.13 (cache pip) → pip install -r requirements-pipeline.txt -e .
    │
-   ├─ baixar estado: gh release download data-latest  bronze.tar.gz + silver.parquet
+   ├─ baixar estado: gh release download data-latest  bronze.tar.gz + silver.parquet + last_run.json
    │     └─ Release ou asset ausente → 1ª execução: força backfill desde 2015-01-01 (warning no log)
+   │
+   ├─ python -m stock_pipeline.pipeline.cli ja-rodou --last-run _estado/last_run.json --evento ... --modo ...
+   │     └─ já rodou com `status: ok` hoje (BRT) e não é backfill/forcar → "já atualizado hoje, nada a fazer" (fim OK)
    │
    ├─ python -m stock_pipeline.pipeline.cli --data-dir data orquestrar --modo ...
    │     1. ingestão (diario = últimos 7 dias corridos | backfill = [inicio, fim])  ── falha? ─┐
-   │     2. dbt build (cwd dbt/; ERROR falha, WARN passa)                          ── falha? ─┤
+   │     2. dbt build (cwd dbt/, --vars "{hoje: '<hoje BRT>'}"; ERROR falha)      ── falha? ─┤
    │     3. export do gold → data/gold/*.parquet                                   ── falha? ─┤
    │     4. data/last_run.json (sempre)   +   data/PUBLICAR (só se 1–3 deram certo)           │
    │                                                                                           │
@@ -25,9 +28,9 @@ workflow_dispatch ──────┴─> job `pipeline` (ubuntu-latest, timeo
    │     2) por asset: apaga X.anterior → renomeia X para X.anterior → renomeia X.novo para X
    │     (bronze.tar.gz, silver.parquet, fato_cotacao_diaria / dim_ativo / dim_calendario .parquet, last_run.json)
    │
-   ├─ [sempre, na main] alertas → Issues no GitHub (Fase 6: docs/fase6/alertas.md)
+   ├─ [sempre, se não pulou, na main] alertas → Issues no GitHub (Fase 6: docs/fase6/alertas.md)
    │
-   └─ [sempre, na main] commit de status/last_run.json:  "chore(pipeline): run <data> <status> [skip ci]"
+   └─ [sempre, se não pulou, na main] commit de status/last_run.json:  "chore(pipeline): run <data> <status> [skip ci]"
 ```
 
 - Falha em qualquer etapa: o orquestrador sai com código 1, não cria `PUBLICAR`, a Release fica
@@ -51,12 +54,16 @@ workflow_dispatch ──────┴─> job `pipeline` (ubuntu-latest, timeo
 
 ## 2. Horários
 
-`cron: "17 9 * * 1-6"`: 09:17 UTC, que é **06:17 BRT** (o Brasil não tem horário de verão desde 2019),
-de segunda a sábado. Cada run pega os pregões já fechados até o dia anterior: o de segunda cobre
-até a sexta e o de sábado cobre a sexta. Domingo não roda. O minuto quebrado foge do pico das :00,
-quando o GitHub mais atrasa e descarta jobs agendados. O horário do cron não é garantido: o
-GitHub pode atrasar o início. O `hoje` do pipeline é `date.today()` do runner (UTC), que às 09:17 UTC
-é o mesmo dia do Brasil.
+Três crons de segunda a sábado (o Brasil não tem horário de verão desde 2019):
+- `17 9 * * 1-6` — 09:17 UTC (**06:17 BRT**)
+- `47 12 * * 1-6` — 12:47 UTC (**09:47 BRT**)
+- `17 16 * * 1-6` — 16:17 UTC (**13:17 BRT**)
+
+Cada run pega os pregões já fechados até o dia anterior: o de segunda cobre até a sexta e o de sábado cobre a sexta. Domingo não roda. Os minutos quebrados fogem do pico das `:00`, quando o GitHub mais atrasa e descarta jobs agendados.
+
+O `hoje` do pipeline usa `hoje_brt()` (`ZoneInfo("America/Sao_Paulo")`) em todas as etapas (`cli.py`, `orquestrar.py`, `fetch.py`, `alertas.py`), e o `orquestrar.py` repassa `--vars "{hoje: 'AAAA-MM-DD'}"` ao `dbt build` para que os testes de freshness e volume zero avaliem a mesma data em BRT.
+
+Se um disparo já tiver concluído com `status: ok` no dia (BRT), os disparos seguintes veem `ja-rodou = pular` e encerram sem orquestrar, sem publicar e sem commitar (ver seção 7). Para disparar no horário exato sem depender do scheduler do GitHub, existe também a opção de [gatilho externo](gatilho-externo.md).
 
 ## 3. Backfill manual
 
@@ -139,3 +146,25 @@ Essa diferença se espalha para `fator_ajuste`, preços ajustados e indicadores 
 
 O que o ensaio **não** cobriu: `gh release download/upload`, rename de asset pela API, o commit do
 status e o runner Linux. Isso só dá para testar no 1º run real, depois do merge.
+
+## 7. Incidente: cron atrasado
+
+### O que foi medido
+
+O cron único `17 9 * * 1-6` (06:17 BRT) passou a disparar com **~10 h de atraso** em quatro dias seguidos na fila do GitHub Actions:
+
+| Data | Horário real (BRT) | Commit do bot |
+| --- | --- | --- |
+| 23/11/2026 | 18:28 | `7297756` |
+| 24/11/2026 | 17:12 | `f36ab78` |
+| 25/11/2026 | 16:20 | `6ef8c94` |
+| 26/11/2026 | 16:03 | `9e39dfe` |
+
+Além disso, um raio-x do código em 26/11 apontou que `cli.py` e `orquestrar.py` ainda usavam `date.today()` (UTC no runner) e o `dbt build` não recebia `--vars "{hoje: '...'}"`, o que poderia divergir da data de Brasília em execuções noturnas (após 21h BRT = 00h UTC).
+
+### Mudanças aplicadas
+
+1. **Data única em BRT:** `hoje_brt()` (`ZoneInfo("America/Sao_Paulo")`) em `src/stock_pipeline/pipeline/ja_rodou.py`, usada em `cli.py`, `orquestrar.py`, `fetch.py` e `alertas.py`; `dbt_padrao()` passa `--vars "{hoje: 'AAAA-MM-DD'}"` ao `dbt build`.
+2. **Guarda idempotente `ja-rodou`:** subcomando `python -m stock_pipeline.pipeline.cli ja-rodou` lê o `last_run.json` baixado da Release e imprime `pular` somente quando o evento é `schedule` ou `workflow_dispatch` sem `--forcar`, o modo é `diario`, e o último run tem `status: ok` na data de hoje (BRT). Falha no dia, backfill, `--forcar` ou arquivo ausente/ilegível sempre devolvem `rodar`.
+3. **Três crons diários + input `forcar`:** `.github/workflows/pipeline.yml` agenda `17 9 * * 1-6`, `47 12 * * 1-6` e `17 16 * * 1-6` (06:17, 09:47 e 13:17 BRT). Se `ja-rodou` devolver `pular`, o job loga `"já atualizado hoje, nada a fazer"` e termina com sucesso sem orquestrar, sem publicar na Release, sem rodar alertas e sem commitar `status/last_run.json`. O input booleano `forcar` (default `false`) no `workflow_dispatch` permite reexecutar manualmente no mesmo dia.
+4. **Gatilho externo opcional:** passo a passo para disparar o `workflow_dispatch` via `cron-job.org` em [`docs/fase5/gatilho-externo.md`](gatilho-externo.md).
