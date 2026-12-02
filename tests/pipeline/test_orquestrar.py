@@ -177,3 +177,37 @@ def test_cli_simular_falha_cai_na_ingestao_sem_publicar(tmp_path, monkeypatch):
     assert gravado["status"] == "falha" and gravado["etapa_falhou"] == "ingestao"
     assert "simulada" in gravado["erro"]
     assert not caminho_publicar(tmp_path).exists()
+
+
+def test_orquestrar_deriva_hoje_em_brt_na_virada_utc(tmp_path):
+    # 26/11 01:30 UTC = 25/11 22:30 BRT -> hoje em BRT deve ser 25/11
+    agora_virada = datetime(2026, 11, 26, 1, 30, tzinfo=timezone.utc)
+    r = orquestrar(tmp_path, modo="diario", agora=lambda: agora_virada, env={},
+                   ingestao=ingestao_ok, dbt=dbt_ok, export=export_ok)
+    assert r["status"] == "ok"
+    assert r["fim_exclusivo"] == "2026-11-25"
+    assert r["inicio"] == "2026-11-18"
+
+
+def test_dbt_padrao_passa_vars_hoje_brt(tmp_path, monkeypatch):
+    import types
+    import stock_pipeline.pipeline.orquestrar as mod
+
+    chamadas = []
+
+    def fake_run(cmd, **kwargs):
+        chamadas.append(cmd)
+        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(mod, "_executavel_dbt", lambda: "dbt")
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+    ctx = mod.Contexto(
+        base=tmp_path, modo="diario",
+        inicio=date(2026, 11, 18), fim_exclusivo=date(2026, 11, 25),
+        hoje=date(2026, 11, 25),
+    )
+    mod.dbt_padrao(ctx)
+    assert len(chamadas) == 1
+    cmd = chamadas[0]
+    i = cmd.index("--vars")
+    assert cmd[i + 1] == "{hoje: '2026-11-25'}"

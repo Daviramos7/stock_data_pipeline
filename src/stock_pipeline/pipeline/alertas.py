@@ -22,6 +22,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Callable
 
+from .ja_rodou import hoje_brt
+
 log = logging.getLogger(__name__)
 
 MAX_EXEMPLOS = 20
@@ -234,7 +236,7 @@ def coletar(last_run: dict | None, run_results: dict | None, *,
     alertas.sort(key=lambda a: (ordem[a.severidade], a.chave))
     return {
         "run_url": run_url,
-        "data_run": (last_run or {}).get("iniciado_em_brt", "")[:10] or date.today().isoformat(),
+        "data_run": (last_run or {}).get("iniciado_em_brt", "")[:10] or hoje_brt().isoformat(),
         "escopo": escopo,
         "alertas": [asdict(a) for a in alertas],
     }

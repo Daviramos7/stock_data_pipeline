@@ -12,6 +12,7 @@ from datetime import date, timedelta
 import pandas as pd
 
 from .esquema import COLUNAS_LONGAS, MAPA_YF, vazio_longo
+from .ja_rodou import hoje_brt
 
 log = logging.getLogger(__name__)
 
@@ -76,7 +77,7 @@ def baixar_bruto(tickers, inicio: date, fim: date, *, hoje: date | None = None,
     o chamador registra como falha. Esgotadas as tentativas, lança FalhaDownload.
     """
     tickers = list(tickers)
-    hoje = hoje or date.today()
+    hoje = hoje or hoje_brt()
     fim = fim_exclusivo_seguro(fim, hoje)
     if inicio >= fim:
         return vazio_longo()

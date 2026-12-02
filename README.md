@@ -99,7 +99,7 @@ status/last_run.json      resultado do último run (commitado pelo bot)
 
 - `yfinance` não é API oficial: pode mudar ou falhar sem aviso (se uma etapa do pipeline cair, ele abre Issue).
 - Dados até o último pregão fechado; não é tempo real nem intraday.
-- O horário do cron do GitHub não é garantido: o run pode atrasar.
+- O cron do GitHub Actions costuma atrasar (já atrasou ~10 h); há 3 disparos diários com verificação de "já rodou hoje" e opção de [gatilho externo](docs/fase5/gatilho-externo.md).
 
 ## Licença
 
