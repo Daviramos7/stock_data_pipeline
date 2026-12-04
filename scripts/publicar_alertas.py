@@ -22,7 +22,7 @@ import re
 import subprocess
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 ROTULO = "alerta-pipeline"
@@ -186,7 +186,7 @@ def executar(acoes: list[Acao], cliente) -> int:
 
 def publicar(dados: dict, cliente, *, agora: datetime | None = None,
              dry_run: bool = False) -> list[Acao]:
-    agora = agora or datetime.now(timezone.utc)
+    agora = agora or datetime.now(UTC)
     try:
         abertas = cliente.listar_abertas()
     except Exception as erro:
@@ -202,7 +202,7 @@ def publicar(dados: dict, cliente, *, agora: datetime | None = None,
         for acao in acoes:
             print(f"[dry-run] {descrever(acao)}")
             if acao.tipo == "criar":
-                print("\n".join("    " + l for l in acao.corpo.splitlines()))
+                print("\n".join("    " + linha for linha in acao.corpo.splitlines()))
         return acoes
     executar(acoes, cliente)
     return acoes

@@ -18,10 +18,10 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Callable
 
 import pyarrow.parquet as pq
 
@@ -189,10 +189,10 @@ def orquestrar(base: Path, *, modo: str, inicio: date | None = None, fim: date |
     base.mkdir(parents=True, exist_ok=True)
     caminho_publicar(base).unlink(missing_ok=True)
     env = os.environ if env is None else env
-    agora = agora or (lambda: datetime.now(timezone.utc))
+    agora = agora or (lambda: datetime.now(UTC))
 
     t0 = time.perf_counter()
-    instante = agora().astimezone(timezone.utc)
+    instante = agora().astimezone(UTC)
     hoje = hoje or hoje_brt(instante)
     ini, fim_excl = janela(modo, hoje, inicio, fim)
     ctx = Contexto(base=base, modo=modo, inicio=ini, fim_exclusivo=fim_excl, hoje=hoje)
@@ -214,7 +214,7 @@ def orquestrar(base: Path, *, modo: str, inicio: date | None = None, fim: date |
         **_github(env),
     })
 
-    for nome, etapa in zip(ETAPAS, (ingestao, dbt, export)):
+    for nome, etapa in zip(ETAPAS, (ingestao, dbt, export), strict=True):
         t_etapa = time.perf_counter()
         try:
             etapa(ctx)

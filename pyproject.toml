@@ -14,3 +14,13 @@ dependencies = []
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.ruff]
+target-version = "py313"
+# docs/: scripts históricos (fase 0) que geraram números medidos; ficam como foram rodados.
+extend-exclude = ["venv", "dbt", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+# E501 fica de fora até decidir sobre `ruff format`.
+ignore = ["E501"]

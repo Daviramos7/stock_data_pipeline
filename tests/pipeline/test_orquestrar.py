@@ -1,6 +1,6 @@
 """Fase 5: orquestrador. Sem rede e sem dbt: as etapas são fakes injetados."""
 import json
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -10,11 +10,16 @@ pytest.importorskip("duckdb", reason="requer requirements-pipeline.txt (roda no 
 
 from stock_pipeline.pipeline import cli
 from stock_pipeline.pipeline.orquestrar import (
-    FalhaEtapa, caminho_last_run, caminho_publicar, contar_dbt, janela, orquestrar,
+    FalhaEtapa,
+    caminho_last_run,
+    caminho_publicar,
+    contar_dbt,
+    janela,
+    orquestrar,
 )
 
 HOJE = date(2026, 11, 23)  # segunda
-AGORA = datetime(2026, 11, 23, 9, 17, 5, tzinfo=timezone.utc)
+AGORA = datetime(2026, 11, 23, 9, 17, 5, tzinfo=UTC)
 ENV_ACTIONS = {"GITHUB_SHA": "abc123", "GITHUB_REPOSITORY": "dono/repo",
                "GITHUB_RUN_ID": "42", "GITHUB_SERVER_URL": "https://github.com"}
 CAMPOS = {"iniciado_em_utc", "iniciado_em_brt", "modo", "status", "etapa_falhou", "erro",
@@ -181,7 +186,7 @@ def test_cli_simular_falha_cai_na_ingestao_sem_publicar(tmp_path, monkeypatch):
 
 def test_orquestrar_deriva_hoje_em_brt_na_virada_utc(tmp_path):
     # 26/11 01:30 UTC = 25/11 22:30 BRT -> hoje em BRT deve ser 25/11
-    agora_virada = datetime(2026, 11, 26, 1, 30, tzinfo=timezone.utc)
+    agora_virada = datetime(2026, 11, 26, 1, 30, tzinfo=UTC)
     r = orquestrar(tmp_path, modo="diario", agora=lambda: agora_virada, env={},
                    ingestao=ingestao_ok, dbt=dbt_ok, export=export_ok)
     assert r["status"] == "ok"
@@ -191,6 +196,7 @@ def test_orquestrar_deriva_hoje_em_brt_na_virada_utc(tmp_path):
 
 def test_dbt_padrao_passa_vars_hoje_brt(tmp_path, monkeypatch):
     import types
+
     import stock_pipeline.pipeline.orquestrar as mod
 
     chamadas = []

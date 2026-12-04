@@ -6,9 +6,9 @@ import numpy as np
 import pandas as pd
 import pytest
 import streamlit as st
+from gold_fixture import LAST_RUN, escrever_gold, montar_fato
 from streamlit.testing.v1 import AppTest
 
-from gold_fixture import LAST_RUN, escrever_gold, montar_fato
 from stock_pipeline import leitura_gold
 from stock_pipeline.formatting import moeda_do_ticker
 
