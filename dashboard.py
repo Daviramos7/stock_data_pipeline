@@ -5,19 +5,20 @@ from pathlib import Path
 # sem instalar o pacote; por isso colocamos src/ no path antes de importá-lo.
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-import streamlit as st
-import pandas as pd
-from datetime import timedelta, date
+from datetime import date, timedelta
 
+import pandas as pd
+import streamlit as st
+
+from stock_pipeline import leitura_gold
+from stock_pipeline.charts import criar_grafico_avancado
 from stock_pipeline.config import TICKER_MAP
 from stock_pipeline.formatting import moeda_do_ticker
-from stock_pipeline.ingestion import baixar_cotacoes
 from stock_pipeline.indicators import processar_indicadores
-from stock_pipeline.charts import criar_grafico_avancado
-from stock_pipeline import leitura_gold
+from stock_pipeline.ingestion import baixar_cotacoes
 from stock_pipeline.leitura_gold import (
-    GoldIndisponivel,
     LIMITE_ATRASO_PREGOES,
+    GoldIndisponivel,
     carregar_calendario,
     carregar_gold,
     pregoes_atrasados,

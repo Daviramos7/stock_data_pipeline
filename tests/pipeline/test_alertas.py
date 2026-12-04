@@ -5,7 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from stock_pipeline.pipeline.alertas import MAX_EXEMPLOS, coletar, consultar_duckdb, gerar
+from stock_pipeline.pipeline.alertas import (
+    MAX_EXEMPLOS,
+    coletar,
+    consultar_duckdb,
+    gerar,
+)
 from stock_pipeline.pipeline.cli import main
 
 FIX = Path(__file__).parent / "fixtures"

@@ -1,18 +1,18 @@
 """leitura_gold: formato, filtro de datas, ticker inexistente, gold quebrado (sem rede)."""
-from datetime import date
 import urllib.error
+from datetime import date
 
 import numpy as np
 import pandas as pd
 import pytest
-
 from gold_fixture import LAST_RUN, escrever_gold, montar_dim_calendario, montar_fato
+
 from stock_pipeline import leitura_gold
 from stock_pipeline.indicators import processar_indicadores
 from stock_pipeline.leitura_gold import (
     COLUNAS_APP,
-    GoldIndisponivel,
     LIMITE_ATRASO_PREGOES,
+    GoldIndisponivel,
     carregar_calendario,
     carregar_gold,
     pregoes_atrasados,

@@ -17,10 +17,10 @@ import hashlib
 import json
 import logging
 import os
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from pathlib import Path
-from typing import Callable
 
 from .ja_rodou import hoje_brt
 
@@ -107,20 +107,20 @@ def _tabela(linhas: list[dict], colunas: list[str] | None = None) -> str:
         return ""
     colunas = colunas or list(linhas[0])
     cab = "| " + " | ".join(colunas) + " |\n| " + " | ".join("---" for _ in colunas) + " |\n"
-    return cab + "".join("| " + " | ".join(_fmt(l.get(c)) for c in colunas) + " |\n" for l in linhas)
+    return cab + "".join("| " + " | ".join(_fmt(linha.get(c)) for c in colunas) + " |\n" for linha in linhas)
 
 
 def _exemplos_salto(linhas: list[dict]) -> str:
     fmt = []
-    for l in linhas:
-        div, split = l.get("dividends") or 0, l.get("splits") or 0
+    for linha in linhas:
+        div, split = linha.get("dividends") or 0, linha.get("splits") or 0
         fmt.append({
-            "ticker": l.get("ticker"),
-            "data": l.get("data"),
-            "adj anterior → adj": f"{_fmt(l.get('adj_anterior'))} → {_fmt(l.get('adj_close'))}",
-            "variação": f"{l['variacao'] * 100:+.1f}%" if l.get("variacao") is not None else "",
+            "ticker": linha.get("ticker"),
+            "data": linha.get("data"),
+            "adj anterior → adj": f"{_fmt(linha.get('adj_anterior'))} → {_fmt(linha.get('adj_close'))}",
+            "variação": f"{linha['variacao'] * 100:+.1f}%" if linha.get("variacao") is not None else "",
             "dividendo/split no dia": "sim" if (div or split) else "não",
-            "provento/split a ≤3 pregões": str(l.get("eventos_vizinhos") or 0),
+            "provento/split a ≤3 pregões": str(linha.get("eventos_vizinhos") or 0),
         })
     return _tabela(fmt)
 
@@ -256,7 +256,7 @@ def consultar_duckdb(warehouse: Path) -> Callable[[str], list[dict]] | None:
             # muda à toa e o publicador comenta todo dia (o anti-spam depende disso).
             cur = con.execute(f"select * from (\n{sql}\n) order by all limit {MAX_EXEMPLOS}")
             colunas = [d[0] for d in cur.description]
-            return [dict(zip(colunas, linha)) for linha in cur.fetchall()]
+            return [dict(zip(colunas, linha, strict=True)) for linha in cur.fetchall()]
 
     return consultar
 

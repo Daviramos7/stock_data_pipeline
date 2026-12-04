@@ -5,9 +5,9 @@ from plotly.subplots import make_subplots
 
 def criar_grafico_avancado(df, ticker):
     fig = make_subplots(
-        rows=2, cols=1, 
-        shared_xaxes=True, 
-        vertical_spacing=0.05, 
+        rows=2, cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.05,
         row_heights=[0.7, 0.3],
         subplot_titles=(f"Preço e Bandas de Bollinger - {ticker}", "RSI (Índice de Força Relativa)")
     )
@@ -18,23 +18,23 @@ def criar_grafico_avancado(df, ticker):
     ), row=1, col=1)
 
     fig.add_trace(go.Scatter(
-        x=df['data'], y=df['Bollinger_Upper'], 
+        x=df['data'], y=df['Bollinger_Upper'],
         line=dict(color='rgba(173, 216, 230, 0.5)', width=1), name='Bollinger Sup'
     ), row=1, col=1)
-    
+
     fig.add_trace(go.Scatter(
-        x=df['data'], y=df['Bollinger_Lower'], 
-        line=dict(color='rgba(173, 216, 230, 0.5)', width=1), 
+        x=df['data'], y=df['Bollinger_Lower'],
+        line=dict(color='rgba(173, 216, 230, 0.5)', width=1),
         fill='tonexty', fillcolor='rgba(173, 216, 230, 0.1)', name='Bollinger Inf'
     ), row=1, col=1)
 
     fig.add_trace(go.Scatter(
-        x=df['data'], y=df['SMA_20'], 
+        x=df['data'], y=df['SMA_20'],
         line=dict(color='orange', width=1.5), name='Média 20d'
     ), row=1, col=1)
 
     fig.add_trace(go.Scatter(
-        x=df['data'], y=df['RSI'], 
+        x=df['data'], y=df['RSI'],
         line=dict(color='purple', width=2), name='RSI'
     ), row=2, col=1)
 
@@ -50,8 +50,8 @@ def criar_grafico_avancado(df, ticker):
         margin=dict(l=10, r=10, t=30, b=10),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
     )
-    
+
     fig.update_yaxes(title_text="Preço", row=1, col=1)
     fig.update_yaxes(title_text="RSI (0-100)", range=[0, 100], row=2, col=1)
-    
+
     return fig

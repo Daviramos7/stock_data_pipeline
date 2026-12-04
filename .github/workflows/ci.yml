@@ -67,3 +67,22 @@ jobs:
 
       - name: Exportar gold
         run: python scripts/exportar_gold.py --db "$DUCKDB_PATH" --saida data/amostra/gold
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Instalar dependências de dev
+        run: pip install -r requirements-dev.txt
+
+      - name: Rodar ruff
+        run: |
+          python -m ruff --version
+          python -m ruff check .
