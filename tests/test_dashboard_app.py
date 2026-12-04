@@ -188,3 +188,51 @@ def test_calendario_invalido_nao_quebra_nem_avisa_atraso(monkeypatch, tmp_path, 
     assert not at.exception, at.exception
     assert not at.warning
     assert len(at.metric) == 4
+
+
+def test_fallback_janela_curta_aquece_indicadores_sem_nan(monkeypatch, tmp_path):
+    """No fallback, uma janela curta (ex.: 10 dias corridos) deve aquecer antes e não mostrar NaN."""
+    from datetime import timedelta
+
+    import yfinance
+
+    chamadas = []
+    monkeypatch.setattr(yfinance, "download", _yf_falso(chamadas))
+    at = _abrir(monkeypatch, tmp_path / "gold_inexistente")
+    inicio_curto = date.today() - timedelta(days=10)
+    at.sidebar.date_input[0].set_value(inicio_curto).run()
+
+    assert not at.exception, at.exception
+    assert len(at.metric) == 4
+    metricas = {m.label: m for m in at.metric}
+    for label, m in metricas.items():
+        assert "nan" not in m.value.lower(), f"{label} exibiu NaN: {m.value}"
+    # Com aquecimento antes de inicio_curto, os indicadores vêm calculados (não '—')
+    assert metricas["RSI (14d)"].value != "—"
+    assert metricas["Volatilidade Anual"].value != "—"
+    assert metricas["Tendência (20d)"].value in ("Alta", "Baixa")
+    # A última chamada ao yfinance pediu histórico anterior a inicio_curto
+    assert chamadas[-1][1] < inicio_curto
+
+
+def test_gold_ativo_historico_curto_mostra_traco_e_ajuda(monkeypatch, tmp_path, sem_yfinance):
+    """Ativo recém-listado no gold (5 pregões): RSI/Vol/Tendência viram '—' com ajuda, nunca NaN ou 'Baixa' falso."""
+    fato = montar_fato()
+    # Deixa só os 5 primeiros pregões de PETR4.SA (onde RSI, SMA_20 e Volatilidade são NaN)
+    petr = fato[fato["ticker"] == "PETR4.SA"].sort_values("data").head(5)
+    outros = fato[fato["ticker"] != "PETR4.SA"]
+    escrever_gold(tmp_path, fato=pd.concat([petr, outros], ignore_index=True))
+
+    at = _abrir(monkeypatch, tmp_path, "PETR4.SA", hoje=petr["data"].max())
+    assert not at.exception, at.exception
+    assert len(at.metric) == 4
+    metricas = {m.label: m for m in at.metric}
+    for label, m in metricas.items():
+        assert "nan" not in m.value.lower(), f"{label} exibiu NaN: {m.value}"
+    assert metricas["RSI (14d)"].value == "—"
+    assert "15 pregões" in (metricas["RSI (14d)"].help or "")
+    assert metricas["Volatilidade Anual"].value == "—"
+    assert "22 pregões" in (metricas["Volatilidade Anual"].help or "")
+    assert metricas["Tendência (20d)"].value == "—"
+    assert "20 pregões" in (metricas["Tendência (20d)"].help or "")
+

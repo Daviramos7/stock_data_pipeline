@@ -14,8 +14,8 @@ from stock_pipeline import leitura_gold
 from stock_pipeline.charts import criar_grafico_avancado
 from stock_pipeline.config import TICKER_MAP
 from stock_pipeline.formatting import moeda_do_ticker
-from stock_pipeline.indicators import processar_indicadores
 from stock_pipeline.ingestion import baixar_cotacoes
+from stock_pipeline.kpis import AQUECIMENTO, montar_kpis, recortar_com_aquecimento
 from stock_pipeline.leitura_gold import (
     LIMITE_ATRASO_PREGOES,
     GoldIndisponivel,
@@ -79,11 +79,12 @@ data_fim_input = st.sidebar.date_input("Fim:", value=data_fim, min_value=data_in
 if usar_gold:
     df_analise = serie_do_ticker(fato, ticker_selecionado, data_inicio, data_fim_input)
 else:
-    df_raw, _ = carregar_dados_api(ticker_selecionado, data_inicio, data_fim_input)
-    if df_raw.empty:
-        df_analise = df_raw
-    else:
-        df_analise, _ = processar_indicadores(df_raw.sort_values(by='data'))
+    df_raw, _ = carregar_dados_api(
+        ticker_selecionado,
+        data_inicio - AQUECIMENTO,
+        data_fim_input,
+    )
+    df_analise = recortar_com_aquecimento(df_raw, data_inicio, data_fim_input)
 
 st.sidebar.markdown("---")
 st.sidebar.subheader("🗄️ Fonte dos dados")
@@ -134,19 +135,23 @@ if not df_analise.empty:
         st.stop()
 
     col1, col2, col3, col4 = st.columns(4)
-    ultimo = df_analise.iloc[-1]
-    penultimo = df_analise.iloc[-2]
+    kpis = montar_kpis(df_analise, moeda_do_ticker(ticker_selecionado))
 
-    var_preco = ultimo['fechamento'] - penultimo['fechamento']
-    var_pct = (var_preco / penultimo['fechamento']) * 100
-
-    col1.metric("Preço Atual", f"{moeda_do_ticker(ticker_selecionado)} {ultimo['fechamento']:.2f}", f"{var_pct:.2f}%")
-    col2.metric("RSI (14d)", f"{ultimo['RSI']:.1f}", delta=None)
-    col3.metric("Volatilidade Anual", f"{ultimo['Volatilidade_Anual']:.1f}%")
-
-    tendencia = "Alta" if ultimo['fechamento'] > ultimo['SMA_20'] else "Baixa"
-    cor_tend = "normal" if tendencia == "Alta" else "off"
-    col4.metric("Tendência (20d)", tendencia, delta_color=cor_tend)
+    col1.metric("Preço Atual", kpis["preco"].valor, kpis["preco"].delta, help=kpis["preco"].ajuda)
+    col2.metric("RSI (14d)", kpis["rsi"].valor, delta=kpis["rsi"].delta, help=kpis["rsi"].ajuda)
+    col3.metric(
+        "Volatilidade Anual",
+        kpis["volatilidade"].valor,
+        delta=kpis["volatilidade"].delta,
+        help=kpis["volatilidade"].ajuda,
+    )
+    col4.metric(
+        "Tendência (20d)",
+        kpis["tendencia"].valor,
+        delta=kpis["tendencia"].delta,
+        delta_color=kpis["tendencia"].delta_color,
+        help=kpis["tendencia"].ajuda,
+    )
 
     tab1, tab2 = st.tabs(["📊 Gráfico Técnico", "🗃️ Base de Dados"])
 
