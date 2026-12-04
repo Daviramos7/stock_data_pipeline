@@ -168,3 +168,9 @@ Além disso, um raio-x do código em 26/11 apontou que `cli.py` e `orquestrar.py
 2. **Guarda idempotente `ja-rodou`:** subcomando `python -m stock_pipeline.pipeline.cli ja-rodou` lê o `last_run.json` baixado da Release e imprime `pular` somente quando o evento é `schedule` ou `workflow_dispatch` sem `--forcar`, o modo é `diario`, e o último run tem `status: ok` na data de hoje (BRT). Falha no dia, backfill, `--forcar` ou arquivo ausente/ilegível sempre devolvem `rodar`.
 3. **Três crons diários + input `forcar`:** `.github/workflows/pipeline.yml` agenda `17 9 * * 1-6`, `47 12 * * 1-6` e `17 16 * * 1-6` (06:17, 09:47 e 13:17 BRT). Se `ja-rodou` devolver `pular`, o job loga `"já atualizado hoje, nada a fazer"` e termina com sucesso sem orquestrar, sem publicar na Release, sem rodar alertas e sem commitar `status/last_run.json`. O input booleano `forcar` (default `false`) no `workflow_dispatch` permite reexecutar manualmente no mesmo dia.
 4. **Gatilho externo opcional:** passo a passo para disparar o `workflow_dispatch` via `cron-job.org` em [`docs/fase5/gatilho-externo.md`](gatilho-externo.md).
+
+## 8. Incidente: lock no cache SQLite do yfinance (30/11/2026)
+
+No run #11 (30/11/2026, run `46529056793`), `GOOGL` voltou vazio por `OperationalError('database is locked')` no cache SQLite do `yfinance` entre threads, derrubando a ingestão em 1,578 s mesmo com os outros 9 tickers presentes.
+Em `src/stock_pipeline/pipeline/fetch.py`, o cache passou a ser isolado por processo via `yf.set_tz_cache_location` em pasta temporária (1×, com fallback se indisponível) e tickers ausentes após o batch são refeitos um a um (`threads=False`, até 3 tentativas com backoff).
+A regra de falha permanece: ticker que continuar vazio após as retentativas segue ausente para `cli.executar` registrar em `tickers_falha` e barrar a publicação.
