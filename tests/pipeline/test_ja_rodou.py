@@ -1,6 +1,6 @@
 """Testes sem rede para hoje_brt(), ja_rodou e subcomando CLI `ja-rodou`."""
 import json
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -22,11 +22,11 @@ def _last_run(status="ok", iniciado_em_brt="2026-11-26T06:17:05-03:00",
 
 def test_hoje_brt_virada_utc_x_brt():
     # 26/11 01:30 UTC = 25/11 22:30 BRT
-    assert hoje_brt(datetime(2026, 11, 26, 1, 30, tzinfo=timezone.utc)) == date(2026, 11, 25)
+    assert hoje_brt(datetime(2026, 11, 26, 1, 30, tzinfo=UTC)) == date(2026, 11, 25)
     # 26/11 02:59 UTC = 25/11 23:59 BRT
-    assert hoje_brt(datetime(2026, 11, 26, 2, 59, tzinfo=timezone.utc)) == date(2026, 11, 25)
+    assert hoje_brt(datetime(2026, 11, 26, 2, 59, tzinfo=UTC)) == date(2026, 11, 25)
     # 26/11 03:00 UTC = 26/11 00:00 BRT
-    assert hoje_brt(datetime(2026, 11, 26, 3, 0, tzinfo=timezone.utc)) == date(2026, 11, 26)
+    assert hoje_brt(datetime(2026, 11, 26, 3, 0, tzinfo=UTC)) == date(2026, 11, 26)
 
 
 @pytest.mark.parametrize("evento", ["schedule", "workflow_dispatch"])
@@ -74,8 +74,8 @@ def test_arquivo_ausente_ou_ilegivel_roda(tmp_path):
 def test_virada_de_dia_utc_x_brt_na_decisao():
     # Run rodou às 22:30 BRT de 25/11 (= 01:30 UTC de 26/11), só com timestamp UTC no JSON
     lr_so_utc = _last_run(iniciado_em_brt=None, iniciado_em_utc="2026-11-26T01:30:00+00:00")
-    hoje_22h45_brt = hoje_brt(datetime(2026, 11, 26, 1, 45, tzinfo=timezone.utc))  # 25/11 BRT
-    hoje_06h17_brt = hoje_brt(datetime(2026, 11, 26, 9, 17, tzinfo=timezone.utc))  # 26/11 BRT
+    hoje_22h45_brt = hoje_brt(datetime(2026, 11, 26, 1, 45, tzinfo=UTC))  # 25/11 BRT
+    hoje_06h17_brt = hoje_brt(datetime(2026, 11, 26, 9, 17, tzinfo=UTC))  # 26/11 BRT
     assert decidir(lr_so_utc, evento="schedule", modo="diario", hoje=hoje_22h45_brt) == "pular"
     assert decidir(lr_so_utc, evento="schedule", modo="diario", hoje=hoje_06h17_brt) == "rodar"
 

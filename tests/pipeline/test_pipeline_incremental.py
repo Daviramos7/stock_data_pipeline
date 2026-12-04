@@ -9,9 +9,19 @@ from conftest import HOJE, TICKERS
 
 from stock_pipeline.pipeline.bronze import caminho_bronze, gravar_bronze, ler_bronze
 from stock_pipeline.pipeline.cli import executar
-from stock_pipeline.pipeline.fetch import FalhaDownload, baixar_bruto, fim_exclusivo_seguro, janela_diaria
+from stock_pipeline.pipeline.fetch import (
+    FalhaDownload,
+    baixar_bruto,
+    fim_exclusivo_seguro,
+    janela_diaria,
+)
 from stock_pipeline.pipeline.run_log import ler_log
-from stock_pipeline.pipeline.silver import caminho_rejeitadas, caminho_silver, construir_silver, ler_silver
+from stock_pipeline.pipeline.silver import (
+    caminho_rejeitadas,
+    caminho_silver,
+    construir_silver,
+    ler_silver,
+)
 
 ONTEM = HOJE - timedelta(days=1)
 
@@ -236,11 +246,11 @@ def test_preco_zero_e_high_menor_que_low_vao_pra_rejeitadas(tmp_path, fake, sem_
 
     silver = ler_silver(tmp_path)
     rejeitadas = pd.read_parquet(caminho_rejeitadas(tmp_path))
-    chaves = set(zip(rejeitadas["ticker"], rejeitadas["data"]))
+    chaves = set(zip(rejeitadas["ticker"], rejeitadas["data"], strict=True))
     assert chaves == {("BBB", date(2024, 3, 5)), ("AAA.SA", date(2024, 3, 6))}
     assert "close<=0_ou_nulo" in rejeitadas.set_index("ticker").loc["BBB", "motivo"]
     assert rejeitadas.set_index("ticker").loc["AAA.SA", "motivo"] == "high<low"
-    assert not set(zip(silver["ticker"], silver["data"])) & chaves
+    assert not set(zip(silver["ticker"], silver["data"], strict=True)) & chaves
     assert (silver[["open", "high", "low", "close", "adj_close"]] > 0).all().all()
 
 

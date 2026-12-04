@@ -2,7 +2,7 @@
 import importlib.util
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -13,7 +13,7 @@ pa = importlib.util.module_from_spec(_spec)
 sys.modules["publicar_alertas"] = pa  # @dataclass precisa achar o módulo
 _spec.loader.exec_module(pa)
 
-T0 = datetime(2026, 11, 23, 9, 30, tzinfo=timezone.utc)
+T0 = datetime(2026, 11, 23, 9, 30, tzinfo=UTC)
 
 
 def iso(dt):
