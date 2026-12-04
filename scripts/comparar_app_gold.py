@@ -65,18 +65,20 @@ def main() -> None:
     silver = pd.read_parquet(RAIZ / "data" / "silver" / "cotacoes.parquet")
     gold = pd.read_parquet(RAIZ / "data" / "gold" / "fato_cotacao_diaria.parquet")
     gold["data"] = pd.to_datetime(gold["data"])
-    linhas = [l for t in a.tickers for l in comparar(t, a.hoje, silver, gold)]
+    linhas = [linha for t in a.tickers for linha in comparar(t, a.hoje, silver, gold)]
     print("| Ticker | Último pregão | Métrica | App (1 ano) | Gold (histórico) | Gold - App | Pregões na janela |")
     print("| --- | --- | --- | ---: | ---: | ---: | ---: |")
-    for l in linhas:
-        print(f"| {l['ticker']} | {l['data']} | {l['metrica']} | {l['app_1ano']:.6f} | {l['gold']:.6f} "
-              f"| {l['dif']:+.2e} | {l['pregoes_janela']} |")
+    for linha in linhas:
+        print(f"| {linha['ticker']} | {linha['data']} | {linha['metrica']} | {linha['app_1ano']:.6f} | {linha['gold']:.6f} "
+              f"| {linha['dif']:+.2e} | {linha['pregoes_janela']} |")
     print()
     print("| Ticker | n-ésimo pregão da janela | Data | RSI app | RSI gold | SMA50 app | SMA50 gold |")
     print("| --- | ---: | --- | ---: | ---: | ---: | ---: |")
+    def f(v):
+        return "NaN" if pd.isna(v) else f"{v:.4f}"
+
     for t in a.tickers:
         for d in divergencia_na_janela(t, a.hoje, silver, gold):
-            f = lambda v: "NaN" if pd.isna(v) else f"{v:.4f}"
             print(f"| {d['ticker']} | {d['n']} | {d['data']} | {f(d['rsi_app'])} | {f(d['rsi_gold'])} "
                   f"| {f(d['sma50_app'])} | {f(d['sma50_gold'])} |")
 

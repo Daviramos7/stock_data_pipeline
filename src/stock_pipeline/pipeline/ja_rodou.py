@@ -6,7 +6,7 @@ Módulo propositalmente só com stdlib: pode ser importado por `cli.py`, `fetch.
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -16,9 +16,9 @@ EVENTOS_PULAVEIS = frozenset({"schedule", "workflow_dispatch"})
 
 def hoje_brt(agora: datetime | None = None) -> date:
     """Data atual no fuso de Brasília (America/Sao_Paulo)."""
-    instante = datetime.now(timezone.utc) if agora is None else agora
+    instante = datetime.now(UTC) if agora is None else agora
     if instante.tzinfo is None:
-        instante = instante.replace(tzinfo=timezone.utc)
+        instante = instante.replace(tzinfo=UTC)
     return instante.astimezone(BRT).date()
 
 
@@ -35,7 +35,7 @@ def _data_execucao_brt(last_run: dict) -> date | None:
         if dt.tzinfo is None:
             if campo == "iniciado_em_brt":
                 return dt.date()
-            dt = dt.replace(tzinfo=timezone.utc)
+            dt = dt.replace(tzinfo=UTC)
         return dt.astimezone(BRT).date()
     return None
 
