@@ -77,3 +77,24 @@ pregão; o gold já vem aquecido. Isso é a melhoria esperada (ADR-001, decisão
 
 As datas da janela são as do app novo (fim = último pregão do gold do ticker); para o antigo foi usado o
 mesmo intervalo, para comparar linha a linha.
+
+## Remedição em 05/12/2026 (depois do PR #19: app não baixa mais o `dim_ativo`)
+
+Mesmo comando, mesma máquina (Windows-11-10.0.26300-SP0, Python 3.13.9, streamlit 1.51.0, pandas 2.3.3),
+contra o gold do run de 05/12/2026 15:02 BRT (status `ok`, 29750 linhas no fato). Data: 2026-12-05 21:53 BRT.
+
+| Medida | Mediana | Mín | Máx | Repetições |
+| --- | ---: | ---: | ---: | --- |
+| `carregar_gold()` sozinho (download + leitura) | 0.83 | 0.80 | 1.83 | 1.83, 0.94, 0.80, 0.83, 0.82 |
+| App frio (cache vazio): AppTest `run()` completo | 1.28 | 1.15 | 2.31 | 2.31, 1.30, 1.16, 1.28, 1.15 |
+| App quente (gold em cache): AppTest `run()` completo | 0.07 | 0.07 | 0.09 | 0.09, 0.07, 0.07, 0.07, 0.09 |
+| App antigo frio (fallback forçado: yfinance ao vivo, PETR4 1 ano) | 0.65 | 0.50 | 1.22 | 1.22, 0.54, 0.77, 0.50, 0.65 |
+
+KPIs do último pregão (04/12/2026) do app novo e do antigo continuam batendo: preço e SMA20 com diferença 0,
+RSI(14) até 8,2e-08 e volatilidade até 8,2e-14, em PETR4.SA e AAPL.
+
+**Leitura honesta.** O `carregar_gold()` caiu de 1,55 s pra 0,83 s, mas **não dá pra creditar tudo à
+remoção do `dim_ativo`**. O arquivo tem ~1,5 KB, então o ganho direto é uma requisição HTTP a menos (com o
+redirecionamento da Release), e o resto é variação de rede entre dois dias diferentes. O app novo continua
+mais lento que o antigo com cache vazio (1,28 s × 0,65 s) pelo mesmo motivo de antes: baixa o fato inteiro.
+O app quente subiu de 0,04 s pra 0,07 s, o que está dentro do ruído de uma medida tão pequena.
