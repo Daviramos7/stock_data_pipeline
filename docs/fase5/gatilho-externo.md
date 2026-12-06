@@ -1,5 +1,7 @@
 # Gatilho externo opcional (`cron-job.org`)
 
+> **Status:** ativo desde 04/12/2026 (cron-job.org, seg–sáb 07:07 America/Sao_Paulo). Token vence em 04/03/2027.
+
 O `schedule` do GitHub Actions não garante horário e chegou a atrasar ~10 h (ver [`docs/fase5/orquestracao.md`](orquestracao.md)). Já existem 3 crons diários no workflow; se quiser garantir execução cedo em horário previsível, dá para disparar o mesmo workflow via `workflow_dispatch` usando o serviço gratuito `cron-job.org`.
 
 Como o disparo envia `modo = diario` sem `forcar`, ele coopera com os crons nativos:
@@ -51,6 +53,7 @@ Crie um novo cronjob com os campos abaixo:
 - O token fica armazenado em um serviço de terceiros (`cron-job.org`). Por isso ele deve ter escopo estrito (um único repositório, apenas `Actions: Read and write` e expiração de 90 dias).
 - Com `Actions: Read and write`, quem obtiver o token pode disparar ou cancelar workflows deste repositório, mas **não** pode dar push em código, alterar secrets ou editar configurações do repositório.
 - O `cron-job.org` é opcional: se ele falhar ou o token expirar, os 3 crons nativos do GitHub Actions continuam rodando como rede de segurança.
+- A versão `X-GitHub-Api-Version: 2022-11-28` tem Sunset anunciado em 10/03/2028; antes disso, trocar o header pela versão vigente.
 
 ## 4. Como revogar ou rotacionar
 
