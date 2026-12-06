@@ -101,7 +101,7 @@ def main():
     print(linha_tempo("App quente (gold em cache): AppTest `run()` completo", quente))
     print(linha_tempo("App antigo frio (fallback forçado: yfinance ao vivo, PETR4 1 ano)", antigo))
 
-    fato, _, last_run = carregar_gold()
+    fato, last_run = carregar_gold()
     print(f"\nGold lido: {len(fato)} linhas no fato; last_run {last_run.get('iniciado_em_brt')} "
           f"status `{last_run.get('status')}`.\n")
 
