@@ -1,4 +1,4 @@
-# ADR-002 — Retenção do bronze e export atômico do gold (status: PROPOSTA em 05/12/2026)
+# ADR-002 — Retenção do bronze e export atômico do gold (status: APROVADO em 05/12/2026)
 
 ## Contexto medido (05/12/2026 ~22:00 BRT)
 Comando: `gh api repos/Daviramos7/stock_data_pipeline/releases/454619569/assets --jq ".[] | [.name, .size, .updated_at] | @tsv"`
@@ -31,4 +31,4 @@ Teto da Release: 2 GiB por arquivo (`docs/fase5/orquestracao.md`, seção 5).
 - O que sobra é o diretório `data/gold/` do runner, que é efêmero. Não vale código novo.
 
 ## Pendente
-Aprovação do Davi. Reavaliar retenção quando o gatilho acima for atingido.
+Reavaliar retenção quando o gatilho acima for atingido.
