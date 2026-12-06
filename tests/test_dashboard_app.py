@@ -119,7 +119,7 @@ def test_gold_invalido_cai_pro_yfinance(monkeypatch, tmp_path):
     assert "gold (pipeline diário)" not in _textos(at.sidebar.markdown)
     assert len(at.metric) == 4  # app de pé, com os KPIs do caminho antigo
     assert chamadas and chamadas[0][3] is True  # auto_adjust=True, como antes
-    assert at.sidebar.date_input[1].value == date.today()
+    assert at.sidebar.date_input[1].value == date(2026, 11, 22)
 
 
 def test_gold_com_colunas_faltando_tambem_cai(monkeypatch, tmp_path):
@@ -199,7 +199,7 @@ def test_fallback_janela_curta_aquece_indicadores_sem_nan(monkeypatch, tmp_path)
     chamadas = []
     monkeypatch.setattr(yfinance, "download", _yf_falso(chamadas))
     at = _abrir(monkeypatch, tmp_path / "gold_inexistente")
-    inicio_curto = date.today() - timedelta(days=10)
+    inicio_curto = date(2026, 11, 22) - timedelta(days=10)
     at.sidebar.date_input[0].set_value(inicio_curto).run()
 
     assert not at.exception, at.exception

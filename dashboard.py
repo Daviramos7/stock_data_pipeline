@@ -5,7 +5,7 @@ from pathlib import Path
 # sem instalar o pacote; por isso colocamos src/ no path antes de importá-lo.
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pandas as pd
 import streamlit as st
@@ -72,7 +72,7 @@ if fato is not None:
 else:
     usar_gold = False
 
-data_fim = datas_ticker.max().date() if usar_gold else date.today()
+data_fim = datas_ticker.max().date() if usar_gold else leitura_gold.hoje_brt()
 data_inicio = st.sidebar.date_input("Início:", value=data_fim - timedelta(days=365), max_value=data_fim)
 data_fim_input = st.sidebar.date_input("Fim:", value=data_fim, min_value=data_inicio, max_value=data_fim)
 
