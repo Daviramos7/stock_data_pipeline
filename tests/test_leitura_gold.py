@@ -31,18 +31,17 @@ def gold(gold_dir):
     return carregar_gold(str(gold_dir))
 
 
-def test_carrega_tres_partes(gold):
-    fato, dim, last_run = gold
+def test_carrega_fato_e_last_run(gold):
+    fato, last_run = gold
     assert len(fato) == 10 * 300
     assert pd.api.types.is_datetime64_any_dtype(fato["data"])
-    assert set(dim["ticker"]) == set(fato["ticker"])
     assert last_run == LAST_RUN
 
 
 def test_env_gold_base_url(gold_dir, monkeypatch):
     monkeypatch.setenv("GOLD_BASE_URL", str(gold_dir))
     assert leitura_gold.base_url() == str(gold_dir)
-    fato, _, _ = carregar_gold()
+    fato, _ = carregar_gold()
     assert len(fato) == 3000
 
 
@@ -52,7 +51,7 @@ def test_default_e_a_release(monkeypatch):
 
 
 def test_formato_igual_ao_app(gold):
-    fato, _, _ = gold
+    fato, _ = gold
     s = serie_do_ticker(fato, "PETR4.SA", "2026-01-01", "2026-11-30")
     assert list(s.columns) == COLUNAS_APP
     # mesmas colunas, na mesma ordem, que o caminho antigo (baixar_cotacoes + processar_indicadores)
@@ -63,7 +62,7 @@ def test_formato_igual_ao_app(gold):
 
 
 def test_usa_preco_ajustado(gold):
-    fato, _, _ = gold
+    fato, _ = gold
     s = serie_do_ticker(fato, "AAPL", "2000-01-01", "2030-01-01")
     linhas = fato[fato["ticker"] == "AAPL"].sort_values("data")
     np.testing.assert_allclose(s["fechamento"], linhas["adj_close"])
@@ -72,7 +71,7 @@ def test_usa_preco_ajustado(gold):
 
 
 def test_filtro_de_datas_e_indicadores_do_historico(gold):
-    fato, _, _ = gold
+    fato, _ = gold
     s = serie_do_ticker(fato, "PETR4.SA", "2026-10-01", "2026-10-31")
     assert s["data"].min() >= pd.Timestamp("2026-10-01")
     assert s["data"].max() <= pd.Timestamp("2026-10-31")
@@ -82,20 +81,20 @@ def test_filtro_de_datas_e_indicadores_do_historico(gold):
 
 
 def test_filtro_inclui_extremos(gold):
-    fato, _, _ = gold
+    fato, _ = gold
     s = serie_do_ticker(fato, "AAPL", "2026-11-20", "2026-11-20")
     assert list(s["data"]) == [pd.Timestamp("2026-11-20")]
 
 
 def test_ticker_inexistente_vazio(gold):
-    fato, _, _ = gold
+    fato, _ = gold
     s = serie_do_ticker(fato, "XXXX3.SA", "2026-01-01", "2026-11-30")
     assert s.empty
     assert list(s.columns) == COLUNAS_APP
 
 
 def test_ultima_data_por_bolsa(gold):
-    fato, _, _ = gold
+    fato, _ = gold
     assert ultima_data_por_bolsa(fato) == {
         "B3": pd.Timestamp("2026-11-19"), "NYSE-NASDAQ": pd.Timestamp("2026-11-20")
     }
@@ -107,11 +106,12 @@ def test_colunas_faltando_no_fato(tmp_path):
         carregar_gold(str(tmp_path))
 
 
-def test_colunas_faltando_na_dim(tmp_path):
-    from gold_fixture import montar_dim_ativo
-    escrever_gold(tmp_path, dim_ativo=montar_dim_ativo().drop(columns=["moeda"]))
-    with pytest.raises(GoldIndisponivel, match="moeda"):
-        carregar_gold(str(tmp_path))
+def test_carrega_sem_dim_ativo(tmp_path):
+    escrever_gold(tmp_path)
+    (tmp_path / "dim_ativo.parquet").rename(tmp_path / "dim_ativo.parquet.ignorado")
+    fato, last_run = carregar_gold(str(tmp_path))
+    assert len(fato) == 3000
+    assert last_run == LAST_RUN
 
 
 def test_parquet_corrompido(tmp_path):
@@ -128,7 +128,7 @@ def test_pasta_inexistente(tmp_path):
 
 def test_last_run_ausente_nao_derruba(tmp_path):
     escrever_gold(tmp_path, last_run=None)
-    fato, _, last_run = carregar_gold(str(tmp_path))
+    fato, last_run = carregar_gold(str(tmp_path))
     assert last_run == {} and not fato.empty
 
 
@@ -171,7 +171,7 @@ def test_http_segunda_tentativa_salva(monkeypatch, gold_dir):
 
     monkeypatch.setattr(leitura_gold.urllib.request, "urlopen", falso_urlopen)
     monkeypatch.setattr(leitura_gold, "ESPERA_ENTRE_TENTATIVAS_S", 0)
-    fato, dim, last_run = carregar_gold("https://exemplo.invalido/data-latest")
+    fato, last_run = carregar_gold("https://exemplo.invalido/data-latest")
     assert len(fato) == 3000 and last_run == LAST_RUN
 
 

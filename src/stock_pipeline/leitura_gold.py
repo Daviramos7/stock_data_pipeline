@@ -32,7 +32,6 @@ COLUNAS_FATO = {
     "adj_close", "volume", "sma_20", "sma_50", "bollinger_sup", "bollinger_inf",
     "rsi_14", "retorno_diario", "volatilidade_anual",
 }
-COLUNAS_DIM_ATIVO = {"ticker", "nome", "bolsa", "moeda"}
 COLUNAS_DIM_CALENDARIO = {"bolsa", "data", "eh_pregao"}
 LIMITE_ATRASO_PREGOES = 2
 
@@ -104,17 +103,16 @@ def _ler_parquet(dados: bytes, nome: str, colunas: set[str]) -> pd.DataFrame:
     return df
 
 
-def carregar_gold(base: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
-    """Baixa e valida o gold. Devolve (fato, dim_ativo, last_run).
+def carregar_gold(base: str | None = None) -> tuple[pd.DataFrame, dict]:
+    """Baixa e valida o gold. Devolve (fato, last_run).
 
     `last_run.json` é informativo (barra lateral): se faltar, vem `{}` em vez de erro,
-    porque os dados em si continuam válidos. Fato e dim_ativo são obrigatórios.
+    porque os dados em si continuam válidos. Apenas o fato é obrigatório.
     """
     base = base or base_url()
     fato = _ler_parquet(
         _baixar(base, "fato_cotacao_diaria.parquet"), "fato_cotacao_diaria", COLUNAS_FATO
     )
-    dim_ativo = _ler_parquet(_baixar(base, "dim_ativo.parquet"), "dim_ativo", COLUNAS_DIM_ATIVO)
     fato["data"] = pd.to_datetime(fato["data"])
 
     try:
@@ -123,7 +121,7 @@ def carregar_gold(base: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame, 
             last_run = {}
     except (GoldIndisponivel, ValueError):
         last_run = {}
-    return fato, dim_ativo, last_run
+    return fato, last_run
 
 
 def serie_do_ticker(fato: pd.DataFrame, ticker: str, inicio, fim) -> pd.DataFrame:

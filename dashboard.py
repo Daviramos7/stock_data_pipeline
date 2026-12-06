@@ -55,10 +55,10 @@ st.caption("Projeto educacional. Não é recomendação de investimento. Dados: 
 
 # Gold do pipeline diário; se não der, o app continua com o caminho antigo (yfinance na hora).
 try:
-    fato, dim_ativo, last_run = carregar_gold_cache()
+    fato, last_run = carregar_gold_cache()
     erro_gold = None
 except GoldIndisponivel as e:
-    fato, dim_ativo, last_run = None, None, {}
+    fato, last_run = None, {}
     erro_gold = str(e)
 
 st.sidebar.header("Configurações")
