@@ -1,5 +1,40 @@
 # Changelog
 
-## v2 — não lançado
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem
+[SemVer](https://semver.org/lang/pt-BR/). Números citados vêm de medição registrada nos docs indicados.
 
-- RSI passa de média simples (Cutler) para Wilder, padrão de mercado; valores do RSI no app mudam.
+## [Não lançado] — vira v2.0.0 na Fase 8
+
+A v2 transforma o dashboard que baixava cotações na hora num pipeline diário (bronze → silver → gold) que o
+app passa a ler.
+
+### Adicionado
+- Pipeline bronze/silver incremental e idempotente: reexecutar o mesmo dia gera o mesmo arquivo (#3).
+- Gold com dbt-duckdb: `fato_cotacao_diaria`, `dim_ativo`, `dim_calendario` com calendário de pregão e
+  testes de qualidade (#4).
+- Orquestração diária no GitHub Actions, com estado e gold publicados na Release `data-latest` em duas fases
+  e um nível de rollback (`.anterior`) (#5).
+- Alertas de qualidade como Issues no GitHub, com dedup e fechamento automático (#6), e triagem dos saltos
+  de preço com fonte em `eventos_conhecidos` (#9).
+- App lendo do gold, com fallback para o yfinance ao vivo se o gold estiver indisponível (#10).
+- Aviso no app quando o gold atrasa 2 ou mais pregões (#13).
+- Gatilho externo diário pelo cron-job.org, porque o cron nativo do Actions atrasa horas (`docs/fase5/gatilho-externo.md`).
+- Ruff no CI (#15).
+- ADR-001 (stack) e ADR-002 (sem retenção do bronze; export do gold já atômico).
+
+### Alterado
+- Código reorganizado em módulos sem mudar o comportamento (#1).
+- RSI passa de média simples (Cutler) para Wilder, padrão de mercado: os valores de RSI no app mudam (#2).
+- Indicadores validados contra referência externa (#2).
+- Agendamento resiliente: 3 crons, atalho `ja-rodou` e data de hoje sempre em BRT (#12).
+- App não baixa mais o `dim_ativo`, que baixava sem usar; ele segue publicado na Release (#19).
+- Actions atualizadas (`checkout@v5`, `setup-python@v6`) (#17).
+
+### Corrigido
+- Retry por ticker ausente e cache SQLite do yfinance isolado, depois do lock de 30/11 (#14).
+- KPIs sem NaN em janela curta e aquecimento dos indicadores no fallback (#16).
+- Fallback do app usa a data em BRT em vez de `date.today()` (#17).
+
+## v1
+
+Dashboard Streamlit que baixava as cotações do yfinance a cada acesso, sem armazenamento nem histórico.
