@@ -44,8 +44,8 @@ Cada número tem origem e data; nada aqui é estimado.
 | Tempo do pipeline no runner (ingestão + dbt + export) | 8,67 s (2,12 + 6,48 + 0,07) | `duracao_s` em [`status/last_run.json`](status/last_run.json) (22/11/2026) |
 | `dbt build` | 44 PASS, 1 WARN, 0 ERROR | idem |
 | Testes Python (`pytest -q`) | 111 passando | rodado localmente em 22/11/2026 |
-| Abrir o app, cache vazio (mediana de 5) | 1,62 s (antigo: 0,74 s) | [`docs/fase7/medicoes.md`](docs/fase7/medicoes.md) (22/11/2026) |
-| Abrir o app, gold em cache (mediana de 5) | 0,04 s | idem |
+| Abrir o app, cache vazio (mediana de 5) | 1,28 s (antigo: 0,65 s) | [`docs/fase7/medicoes.md`](docs/fase7/medicoes.md) (05/12/2026) |
+| Abrir o app, gold em cache (mediana de 5) | 0,07 s | idem |
 | Gold baixado pelo app (`fato_cotacao_diaria.parquet`) | 2,8 MB | idem |
 | KPIs do último pregão, app novo × antigo | preço e SMA20 iguais; RSI difere ~1e-7 | idem; [`docs/fase4/comparacao_app_gold.md`](docs/fase4/comparacao_app_gold.md) |
 
