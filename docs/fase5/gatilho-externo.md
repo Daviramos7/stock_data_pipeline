@@ -1,6 +1,6 @@
 # Gatilho externo opcional (`cron-job.org`)
 
-> **Status:** ativo desde 04/12/2026 (cron-job.org, seg–sáb 07:07 America/Sao_Paulo). Token vence em 04/03/2027.
+> **Status:** ativo desde 04/12/2026 (cron-job.org, seg–sáb 07:07 America/Sao_Paulo). Token vence em 05/03/2027 21:22 BRT (06/03/2027 00:22 UTC).
 
 O `schedule` do GitHub Actions não garante horário e chegou a atrasar ~10 h (ver [`docs/fase5/orquestracao.md`](orquestracao.md)). Já existem 3 crons diários no workflow; se quiser garantir execução cedo em horário previsível, dá para disparar o mesmo workflow via `workflow_dispatch` usando o serviço gratuito `cron-job.org`.
 
