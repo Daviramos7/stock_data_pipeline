@@ -3,7 +3,7 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem
 [SemVer](https://semver.org/lang/pt-BR/). Números citados vêm de medição registrada nos docs indicados.
 
-## [2.0.0] - 2026-12-14
+## [2.0.0] - 2026-12-12
 
 A v2 transforma o dashboard que baixava cotações na hora num pipeline diário (bronze → silver → gold) que o
 app passa a ler.

@@ -38,12 +38,12 @@ Cada número tem origem e data; nada aqui é estimado.
 
 | O quê | Valor | Origem (data) |
 | --- | ---: | --- |
-| Linhas no silver | 29 708 | [`status/last_run.json`](status/last_run.json) (run de 22/11/2026) |
-| Linhas em `fato_cotacao_diaria` | 29 654 | idem |
+| Linhas no silver | 29 854 | [`status/last_run.json`](status/last_run.json) ([run de 12/12/2026](https://github.com/Daviramos7/stock_data_pipeline/actions/runs/48999110619)) |
+| Linhas em `fato_cotacao_diaria` | 29 800 | idem |
 | Tickers | 10 (6 B3 + 4 EUA), desde 2015-01-02 | idem; [ADR-001](docs/adr/ADR-001-stack.md) |
-| Tempo do pipeline no runner (ingestão + dbt + export) | 8,67 s (2,12 + 6,48 + 0,07) | `duracao_s` em [`status/last_run.json`](status/last_run.json) (22/11/2026) |
+| Tempo do pipeline no runner (ingestão + dbt + export) | 9,15 s (2,12 + 6,93 + 0,07) | `duracao_s` em [`status/last_run.json`](status/last_run.json) ([run de 12/12/2026](https://github.com/Daviramos7/stock_data_pipeline/actions/runs/48999110619)) |
 | `dbt build` | 44 PASS, 1 WARN, 0 ERROR | idem |
-| Testes Python (`pytest -q`) | 111 passando | rodado localmente em 22/11/2026 |
+| Testes Python (`pytest -q`) | 180 passando | rodado localmente em 12/12/2026 |
 | Abrir o app, cache vazio (mediana de 5) | 1,28 s (antigo: 0,65 s) | [`docs/fase7/medicoes.md`](docs/fase7/medicoes.md) (05/12/2026) |
 | Abrir o app, gold em cache (mediana de 5) | 0,07 s | idem |
 | Gold baixado pelo app (`fato_cotacao_diaria.parquet`) | 2,8 MB | idem |
@@ -58,7 +58,8 @@ O app novo é mais lento no primeiro acesso (baixa o histórico inteiro) e muito
 - **Bronze bruto + ajuste depois**: o bronze guarda preço sem ajuste, proventos e splits; o ajustado é calculado no silver/gold e provento novo rebaixa o histórico do ticker. [ADR-001](docs/adr/ADR-001-stack.md)
 - **Yahoo × calendário**: 54 linhas-fantasma da B3 (feriados de 2017/2018 com volume 0) descartadas por seed, e 20/11/2020, que teve pregão mas o Yahoo não tem. [calendário](docs/fase4/calendario.md)
 - **RSI de Wilder e ddof do Bollinger**: o RSI passou de média simples para Wilder (alpha = 1/14); o Bollinger usa desvio amostral (ddof=1) de propósito, conferido contra a lib `ta`. [CHANGELOG](CHANGELOG.md), [`tests/test_indicadores_referencia.py`](tests/test_indicadores_referencia.py)
-- **Alerta real**: a Issue #8 apontou 8 saltos de preço; a triagem com fonte confirmou 5 como eventos reais (viraram seed) e sobraram 3 sem fonte. [alertas](docs/fase6/alertas.md), [`eventos_conhecidos.csv`](dbt/seeds/eventos_conhecidos.csv)
+- **Alerta real**: a Issue #8 apontou saltos de preço; a triagem com fonte confirmou 6 como eventos reais (viraram seed, entre eles a NVDA +31,5% em 23/11/2026, volta do CEO) e sobraram 3 sem fonte (MGLU3, 2015–2016). [alertas](docs/fase6/alertas.md), [`eventos_conhecidos.csv`](dbt/seeds/eventos_conhecidos.csv)
+- **"OK" que escondia buraco**: em 08/12 e 12/12 o run da madrugada trouxe o último pregão só dos EUA, sem os 6 tickers da B3, e saiu com status ok. Agora o pipeline confere cada ticker contra o calendário de pregão, registra `pregao_incompleto`, abre alerta e reexecuta no mesmo dia, sem descartar o que chegou (#23). [orquestração](docs/fase5/orquestracao.md#9-detecção-de-pregão-incompleto)
 
 ## Como rodar local
 
