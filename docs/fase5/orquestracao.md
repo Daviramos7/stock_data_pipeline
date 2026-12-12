@@ -15,11 +15,12 @@ workflow_dispatch (manual / externo) ────┴─> job `pipeline` (ubuntu-
    │     └─ Release ou asset ausente → 1ª execução: força backfill desde 2015-01-01 (warning no log)
    │
    ├─ python -m stock_pipeline.pipeline.cli ja-rodou --last-run _estado/last_run.json --evento ... --modo ...
-   │     └─ já rodou com `status: ok` hoje (BRT) e não é backfill/forcar → "já atualizado hoje, nada a fazer" (fim OK)
+   │     └─ já rodou com `status: ok` hoje (BRT), sem `pregao_incompleto` e não é backfill/forcar → "já atualizado hoje, nada a fazer" (fim OK)
    │
    ├─ python -m stock_pipeline.pipeline.cli --data-dir data orquestrar --modo ...
    │     1. ingestão (diario = últimos 7 dias corridos | backfill = [inicio, fim])  ── falha? ─┐
    │     2. dbt build (cwd dbt/, --vars "{hoje: '<hoje BRT>'}"; ERROR falha)      ── falha? ─┤
+   │        └─ confere `pregao_incompleto` no warehouse (não derruba o run)                  │
    │     3. export do gold → data/gold/*.parquet                                   ── falha? ─┤
    │     4. data/last_run.json (sempre)   +   data/PUBLICAR (só se 1–3 deram certo)           │
    │                                                                                           │
@@ -48,7 +49,9 @@ workflow_dispatch (manual / externo) ────┴─> job `pipeline` (ubuntu-
 
 `iniciado_em_utc`, `iniciado_em_brt`, `modo`, `inicio`, `fim_exclusivo`, `status` (ok|falha),
 `etapa_falhou` (ingestao|dbt|export|null), `erro`, `linhas_silver`, `linhas_fato`, `linhas_gold`,
-`tickers_ok`, `tickers_falha`, `falhas_rebaixa`, `dbt` (pass/warn/error/skip, lido do
+`tickers_ok`, `tickers_falha`, `falhas_rebaixa`, `pregao_incompleto` (`{"<ticker>": "AAAA-MM-DD"}`
+para tickers sem o último pregão da sua bolsa com `data < fim_exclusivo`, `{}` quando tudo completo,
+`null` se o dbt não rodou ou o cálculo falhou), `dbt` (pass/warn/error/skip, lido do
 `run_results.json`), `duracao_s` por etapa, `commit_sha` (`GITHUB_SHA`) e `run_url` (montado de
 `GITHUB_SERVER_URL`/`GITHUB_REPOSITORY`/`GITHUB_RUN_ID`). Fora do Actions, esses dois ficam `null`.
 
@@ -63,7 +66,7 @@ Cada run pega os pregões já fechados até o dia anterior: o de segunda cobre a
 
 O `hoje` do pipeline usa `hoje_brt()` (`ZoneInfo("America/Sao_Paulo")`) em todas as etapas (`cli.py`, `orquestrar.py`, `fetch.py`, `alertas.py`), e o `orquestrar.py` repassa `--vars "{hoje: 'AAAA-MM-DD'}"` ao `dbt build` para que os testes de freshness e volume zero avaliem a mesma data em BRT.
 
-Se um disparo já tiver concluído com `status: ok` no dia (BRT), os disparos seguintes veem `ja-rodou = pular` e encerram sem orquestrar, sem publicar e sem commitar (ver seção 7). Para disparar no horário exato sem depender do scheduler do GitHub, existe também a opção de [gatilho externo](gatilho-externo.md).
+Se um disparo já tiver concluído com `status: ok` no dia (BRT) e sem `pregao_incompleto` pendente, os disparos seguintes veem `ja-rodou = pular` e encerram sem orquestrar, sem publicar e sem commitar (ver seções 7 e 9). Para disparar no horário exato sem depender do scheduler do GitHub, existe também a opção de [gatilho externo](gatilho-externo.md).
 
 ## 3. Backfill manual
 
@@ -174,3 +177,13 @@ Além disso, um raio-x do código em 26/11 apontou que `cli.py` e `orquestrar.py
 No run #11 (30/11/2026, run `46529056793`), `GOOGL` voltou vazio por `OperationalError('database is locked')` no cache SQLite do `yfinance` entre threads, derrubando a ingestão em 1,578 s mesmo com os outros 9 tickers presentes.
 Em `src/stock_pipeline/pipeline/fetch.py`, o cache passou a ser isolado por processo via `yf.set_tz_cache_location` em pasta temporária (1×, com fallback se indisponível) e tickers ausentes após o batch são refeitos um a um (`threads=False`, até 3 tentativas com backoff).
 A regra de falha permanece: ticker que continuar vazio após as retentativas segue ausente para `cli.executar` registrar em `tickers_falha` e barrar a publicação.
+
+## 9. Detecção de pregão incompleto
+
+Quando a ingestão de madrugada roda antes de o Yahoo publicar o fechamento da B3, os tickers da B3 podem vir com os dias anteriores da janela de 7 dias (sem erro nem retorno vazio), mas sem a linha do último pregão. Com `status: "ok"` e `tickers_falha: {}`, o `ja-rodou` pulava os disparos seguintes do mesmo dia e o dia ficava incompleto no gold até o dia seguinte.
+
+Para cobrir isso sem descartar dado bom:
+1. **Conferência após o dbt (`orquestrar.py`):** logo depois que o `dbt build` passa, `verificar_pregao_incompleto()` consulta o warehouse DuckDB (só leitura, via `consultar_duckdb`): para cada ticker de `dim_ativo`, pega o maior `data` com `eh_pregao` e `data < fim_exclusivo` da sua bolsa em `dim_calendario` e verifica se há linha em `fato_cotacao_diaria`. O resultado vai para `pregao_incompleto` no `last_run.json` (`{}` quando está completo; `{"<ticker>": "AAAA-MM-DD", ...}` quando falta; `null` se o dbt não rodou ou se o cálculo falhar — erro logado sem derrubar o run).
+2. **Publicação preservada:** mesmo com `pregao_incompleto` preenchido, `status` continua `"ok"` e o gold parcial continua sendo publicado (nunca jogar fora dado bom por atraso parcial da fonte).
+3. **Reexecução no mesmo dia (`ja_rodou.py`):** `decidir()` devolve `"rodar"` quando `pregao_incompleto` é um dict não vazio, permitindo que o próximo disparo agendado do dia complete o pregão. `null` ou campo ausente mantêm o comportamento anterior (compatível com `last_run.json` antigo).
+4. **Alerta de aviso (`alertas.py`):** gera a chave `pipeline:pregao_incompleto` (severidade `aviso`), que fecha sozinha quando `pregao_incompleto` volta a `{}` (ver `docs/fase6/alertas.md`).

@@ -13,9 +13,12 @@ from stock_pipeline.pipeline.orquestrar import (
     FalhaEtapa,
     caminho_last_run,
     caminho_publicar,
+    caminho_warehouse,
     contar_dbt,
+    export_padrao,
     janela,
     orquestrar,
+    verificar_pregao_incompleto,
 )
 
 HOJE = date(2026, 11, 23)  # segunda
@@ -23,8 +26,8 @@ AGORA = datetime(2026, 11, 23, 9, 17, 5, tzinfo=UTC)
 ENV_ACTIONS = {"GITHUB_SHA": "abc123", "GITHUB_REPOSITORY": "dono/repo",
                "GITHUB_RUN_ID": "42", "GITHUB_SERVER_URL": "https://github.com"}
 CAMPOS = {"iniciado_em_utc", "iniciado_em_brt", "modo", "status", "etapa_falhou", "erro",
-          "linhas_silver", "linhas_fato", "tickers_ok", "tickers_falha", "dbt",
-          "commit_sha", "run_url", "inicio", "fim_exclusivo", "duracao_s"}
+          "linhas_silver", "linhas_fato", "tickers_ok", "tickers_falha", "pregao_incompleto",
+          "dbt", "commit_sha", "run_url", "inicio", "fim_exclusivo", "duracao_s"}
 
 
 def ingestao_ok(ctx):
@@ -217,3 +220,124 @@ def test_dbt_padrao_passa_vars_hoje_brt(tmp_path, monkeypatch):
     cmd = chamadas[0]
     i = cmd.index("--vars")
     assert cmd[i + 1] == "{hoje: '2026-11-25'}"
+
+
+TICKERS_B3 = ["BBAS3.SA", "ITUB4.SA", "MGLU3.SA", "PETR4.SA", "VALE3.SA", "WEGE3.SA"]
+TICKERS_EUA = ["AAPL", "GOOGL", "MSFT", "NVDA"]
+ATIVOS_PADRAO = [(t, "B3") for t in TICKERS_B3] + [(t, "NYSE-NASDAQ") for t in TICKERS_EUA]
+
+
+def _criar_warehouse(caminho, ativos, calendario, fato):
+    import duckdb
+
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    with duckdb.connect(str(caminho)) as con:
+        con.execute("create table dim_ativo (ticker varchar, bolsa varchar)")
+        con.execute("create table dim_calendario (bolsa varchar, data date, eh_pregao boolean)")
+        con.execute("create table fato_cotacao_diaria (ticker varchar, data date)")
+        if ativos:
+            con.executemany("insert into dim_ativo values (?, ?)", ativos)
+        if calendario:
+            con.executemany("insert into dim_calendario values (?, ?, ?)", calendario)
+        if fato:
+            con.executemany("insert into fato_cotacao_diaria values (?, ?)", fato)
+
+
+def test_pregao_incompleto_tudo_completo_retorna_vazio_e_exporta(tmp_path):
+    calendario = [
+        ("B3", date(2026, 12, 4), True),
+        ("B3", date(2026, 12, 7), True),
+        ("NYSE-NASDAQ", date(2026, 12, 4), True),
+        ("NYSE-NASDAQ", date(2026, 12, 7), True),
+    ]
+    fato = [(t, date(2026, 12, 7)) for t, _ in ATIVOS_PADRAO]
+
+    def dbt_com_warehouse(ctx):
+        dbt_ok(ctx)
+        _criar_warehouse(caminho_warehouse(ctx.base), ATIVOS_PADRAO, calendario, fato)
+
+    r = orquestrar(
+        tmp_path, modo="diario", hoje=date(2026, 12, 8), agora=lambda: AGORA, env=ENV_ACTIONS,
+        ingestao=ingestao_ok, dbt=dbt_com_warehouse, export=export_padrao,
+    )
+    assert r["status"] == "ok"
+    assert r["pregao_incompleto"] == {}
+    assert caminho_publicar(tmp_path).exists()
+    gravado = json.loads(caminho_last_run(tmp_path).read_text(encoding="utf-8"))
+    assert gravado["pregao_incompleto"] == {}
+
+
+def test_pregao_incompleto_seis_da_b3_sem_pregao_mantem_ok_e_publica(tmp_path):
+    calendario = [
+        ("B3", date(2026, 12, 4), True),
+        ("B3", date(2026, 12, 7), True),
+        ("NYSE-NASDAQ", date(2026, 12, 4), True),
+        ("NYSE-NASDAQ", date(2026, 12, 7), True),
+    ]
+    fato = (
+        [(t, date(2026, 12, 4)) for t in TICKERS_B3]
+        + [(t, date(2026, 12, 7)) for t in TICKERS_EUA]
+    )
+
+    def dbt_com_warehouse(ctx):
+        dbt_ok(ctx)
+        _criar_warehouse(caminho_warehouse(ctx.base), ATIVOS_PADRAO, calendario, fato)
+
+    r = orquestrar(
+        tmp_path, modo="diario", hoje=date(2026, 12, 8), agora=lambda: AGORA, env=ENV_ACTIONS,
+        ingestao=ingestao_ok, dbt=dbt_com_warehouse, export=export_ok,
+    )
+    assert r["status"] == "ok"
+    assert caminho_publicar(tmp_path).exists()
+    assert r["pregao_incompleto"] == {t: "2026-12-07" for t in TICKERS_B3}
+
+
+@pytest.mark.parametrize(
+    ("feriado_bolsa", "pregao_b3", "pregao_eua", "fim_exclusivo"),
+    [
+        # Feriado só na B3 (20/11): B3 espera 19/11, EUA espera 20/11
+        ("B3", date(2026, 11, 19), date(2026, 11, 20), date(2026, 11, 21)),
+        # Feriado só nos EUA (26/11): B3 espera 26/11, EUA espera 25/11
+        ("NYSE-NASDAQ", date(2026, 11, 26), date(2026, 11, 25), date(2026, 11, 27)),
+    ],
+)
+def test_feriado_so_numa_bolsa_nao_acusa_pregao_incompleto(
+    tmp_path, feriado_bolsa, pregao_b3, pregao_eua, fim_exclusivo
+):
+    dia_feriado = max(pregao_b3, pregao_eua)
+    dia_anterior = min(pregao_b3, pregao_eua)
+    calendario = [
+        ("B3", dia_anterior, True),
+        ("B3", dia_feriado, feriado_bolsa != "B3"),
+        ("NYSE-NASDAQ", dia_anterior, True),
+        ("NYSE-NASDAQ", dia_feriado, feriado_bolsa != "NYSE-NASDAQ"),
+    ]
+    fato = [(t, pregao_b3) for t in TICKERS_B3] + [(t, pregao_eua) for t in TICKERS_EUA]
+    db = caminho_warehouse(tmp_path)
+    _criar_warehouse(db, ATIVOS_PADRAO, calendario, fato)
+    assert verificar_pregao_incompleto(db, fim_exclusivo) == {}
+
+
+def test_erro_no_calculo_de_pregao_incompleto_loga_e_grava_null_sem_derrubar(tmp_path, caplog):
+    import duckdb
+
+    def dbt_warehouse_vazio(ctx):
+        dbt_ok(ctx)
+        # DuckDB sem tabelas: a consulta de pregão incompleto falha
+        with duckdb.connect(str(caminho_warehouse(ctx.base))):
+            pass
+
+    with caplog.at_level("ERROR"):
+        r = rodar(tmp_path, dbt=dbt_warehouse_vazio)
+    assert r["status"] == "ok"
+    assert r["pregao_incompleto"] is None
+    assert caminho_publicar(tmp_path).exists()
+    assert any("pregão incompleto" in rec.message for rec in caplog.records)
+
+
+def test_dbt_falha_nao_calcula_pregao_incompleto(tmp_path):
+    calendario = [("B3", date(2026, 11, 20), True)]
+    _criar_warehouse(caminho_warehouse(tmp_path), [("PETR4.SA", "B3")], calendario, [])
+    r = rodar(tmp_path, dbt=falha)
+    assert r["status"] == "falha"
+    assert r["pregao_incompleto"] is None
