@@ -65,11 +65,15 @@ def decidir(
     - evento é `schedule` ou `workflow_dispatch`;
     - `forcar` é False;
     - `modo` é `'diario'`;
-    - `last_run` tem `status == 'ok'` e data de execução em BRT igual a hoje (BRT).
+    - `last_run` tem `status == 'ok'`, sem `pregao_incompleto` (vazio, `null` ou ausente)
+      e data de execução em BRT igual a hoje (BRT).
     """
     if forcar or modo != "diario" or evento not in EVENTOS_PULAVEIS:
         return "rodar"
     if not isinstance(last_run, dict) or last_run.get("status") != "ok":
+        return "rodar"
+    incompleto = last_run.get("pregao_incompleto")
+    if isinstance(incompleto, dict) and incompleto:
         return "rodar"
     data_run = _data_execucao_brt(last_run)
     if data_run is None:

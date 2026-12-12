@@ -100,3 +100,21 @@ def test_cli_ja_rodou_imprime_pular_e_rodar(tmp_path, monkeypatch, capsys):
     assert cli.main(["ja-rodou", "--last-run", str(tmp_path / "ausente.json"),
                      "--evento", "schedule", "--modo", "diario"]) == 0
     assert capsys.readouterr().out.strip() == "rodar"
+
+
+@pytest.mark.parametrize("evento", ["schedule", "workflow_dispatch"])
+def test_pregao_incompleto_nao_vazio_forca_rodar(evento):
+    lr = {**_last_run(), "pregao_incompleto": {"PETR4.SA": "2026-11-25"}}
+    assert decidir(lr, evento=evento, modo="diario", hoje=HOJE) == "rodar"
+
+
+@pytest.mark.parametrize("valor", [{}, None])
+def test_pregao_incompleto_vazio_ou_nulo_pula(valor):
+    lr = {**_last_run(), "pregao_incompleto": valor}
+    assert decidir(lr, evento="schedule", modo="diario", hoje=HOJE) == "pular"
+
+
+def test_pregao_incompleto_ausente_pula():
+    lr = _last_run()
+    assert "pregao_incompleto" not in lr
+    assert decidir(lr, evento="schedule", modo="diario", hoje=HOJE) == "pular"

@@ -26,6 +26,7 @@ from pathlib import Path
 import pyarrow.parquet as pq
 
 from . import gold
+from .alertas import consultar_duckdb
 from .fetch import janela_diaria
 from .ja_rodou import BRT, hoje_brt
 from .silver import caminho_silver
@@ -170,6 +171,40 @@ def _linhas_silver(base: Path) -> int | None:
     return pq.ParquetFile(caminho).metadata.num_rows
 
 
+def _data_iso(valor) -> str:
+    if isinstance(valor, datetime):
+        return valor.date().isoformat()
+    if isinstance(valor, date):
+        return valor.isoformat()
+    return str(valor)
+
+
+def verificar_pregao_incompleto(warehouse: Path, fim_exclusivo: date) -> dict[str, str] | None:
+    """Tickers sem linha no último pregão da sua bolsa (< fim_exclusivo). None se sem warehouse."""
+    consultar = consultar_duckdb(warehouse, limite=None)
+    if consultar is None:
+        return None
+    sql = (
+        "with esperado as (\n"
+        "    select bolsa, max(data) as pregao_esperado\n"
+        "    from dim_calendario\n"
+        f"    where eh_pregao and data < cast('{fim_exclusivo.isoformat()}' as date)\n"
+        "    group by bolsa\n"
+        ")\n"
+        "select a.ticker, e.pregao_esperado\n"
+        "from dim_ativo a\n"
+        "join esperado e using (bolsa)\n"
+        "left join fato_cotacao_diaria f\n"
+        "  on f.ticker = a.ticker and f.data = e.pregao_esperado\n"
+        "where f.ticker is null"
+    )
+    linhas = consultar(sql)
+    return {
+        linha["ticker"]: _data_iso(linha["pregao_esperado"])
+        for linha in sorted(linhas, key=lambda r: r["ticker"])
+    }
+
+
 def gravar_json_atomico(caminho: Path, dados: dict) -> None:
     caminho.parent.mkdir(parents=True, exist_ok=True)
     tmp = caminho.with_suffix(caminho.suffix + ".tmp")
@@ -209,6 +244,7 @@ def orquestrar(base: Path, *, modo: str, inicio: date | None = None, fim: date |
         "linhas_fato": None,
         "tickers_ok": [],
         "tickers_falha": {},
+        "pregao_incompleto": None,
         "dbt": {"pass": 0, "warn": 0, "error": 0, "skip": 0},
         "duracao_s": {},
         **_github(env),
@@ -225,6 +261,14 @@ def orquestrar(base: Path, *, modo: str, inicio: date | None = None, fim: date |
             break
         finally:
             ctx.resultado["duracao_s"][nome] = round(time.perf_counter() - t_etapa, 3)
+        if nome == "dbt":
+            try:
+                ctx.resultado["pregao_incompleto"] = verificar_pregao_incompleto(
+                    caminho_warehouse(base), fim_excl
+                )
+            except Exception:
+                log.exception("falha ao verificar pregão incompleto; gravando null")
+                ctx.resultado["pregao_incompleto"] = None
     else:
         ctx.resultado["status"] = "ok"
 

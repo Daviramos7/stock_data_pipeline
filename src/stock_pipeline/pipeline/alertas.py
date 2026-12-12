@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 
 MAX_EXEMPLOS = 20
 CHAVE_FALHA = "falha-pipeline"
+CHAVE_PREGAO_INCOMPLETO = "pipeline:pregao_incompleto"
 PREFIXO_DBT = "dbt:"
 
 STATUS_ERRO = {"fail", "error", "runtime error"}
@@ -67,6 +68,12 @@ O_QUE_FAZER_FALHA = (
     "Abrir o log do run e ver a etapa que caiu. Nada foi publicado na Release (o gold de ontem "
     "continua valendo). Erro de rede/Yahoo costuma passar sozinho no próximo run; se repetir, "
     "rodar `workflow_dispatch` e investigar. A Issue fecha sozinha no primeiro run que passar."
+)
+O_QUE_FAZER_PREGAO_INCOMPLETO = (
+    "Normalmente o Yahoo ainda não publicou o fechamento desse(s) papel(is). "
+    "O `ja-rodou` não pula os próximos disparos do dia, então o próximo run tenta de novo "
+    "automaticamente. Se persistir por mais de 1 pregão, investigar a ingestão e o calendário "
+    "(`dim_calendario`). A Issue fecha sozinha assim que o pregão ficar completo."
 )
 
 
@@ -152,6 +159,35 @@ def alerta_falha(last_run: dict | None, run_url: str | None) -> Alerta | None:
                   assinatura=_assinatura(CHAVE_FALHA, etapa, erro, sorted(tickers)))
 
 
+def alerta_pregao_incompleto(last_run: dict | None, run_url: str | None) -> Alerta | None:
+    if not isinstance(last_run, dict):
+        return None
+    incompleto = last_run.get("pregao_incompleto")
+    if not isinstance(incompleto, dict) or not incompleto:
+        return None
+    itens = sorted(incompleto.items())
+    n = len(itens)
+    mostrados = itens[:MAX_EXEMPLOS]
+    corpo = (
+        f"**{n} ticker(s)** ficaram sem linha no `fato_cotacao_diaria` para o último pregão "
+        "esperado da sua bolsa. O gold parcial foi publicado normalmente.\n\n"
+        + _tabela(
+            [{"ticker": t, "pregão esperado": d} for t, d in mostrados],
+            colunas=["ticker", "pregão esperado"],
+        )
+    )
+    if n > len(mostrados):
+        corpo += f"\n… e mais {n - len(mostrados)}.\n"
+    corpo += _rodape(run_url, O_QUE_FAZER_PREGAO_INCOMPLETO)
+    return Alerta(
+        chave=CHAVE_PREGAO_INCOMPLETO,
+        severidade="aviso",
+        titulo=f"Pregão incompleto: {n} ticker(s) sem o último pregão",
+        corpo=corpo,
+        assinatura=_assinatura(CHAVE_PREGAO_INCOMPLETO, [(t, _fmt(d)) for t, d in itens]),
+    )
+
+
 def alertas_dbt(run_results: dict, run_url: str | None,
                 consultar: Callable[[str], list[dict]] | None) -> list[Alerta]:
     alertas = []
@@ -229,6 +265,11 @@ def coletar(last_run: dict | None, run_results: dict | None, *,
     falha = alerta_falha(last_run, run_url)
     if falha:
         alertas.append(falha)
+    if isinstance((last_run or {}).get("pregao_incompleto"), dict):
+        escopo.append(CHAVE_PREGAO_INCOMPLETO)
+        incompleto = alerta_pregao_incompleto(last_run, run_url)
+        if incompleto:
+            alertas.append(incompleto)
     if _run_results_valido(run_results, last_run):
         escopo.append(PREFIXO_DBT)
         alertas.extend(alertas_dbt(run_results, run_url, consultar))
@@ -242,7 +283,8 @@ def coletar(last_run: dict | None, run_results: dict | None, *,
     }
 
 
-def consultar_duckdb(warehouse: Path) -> Callable[[str], list[dict]] | None:
+def consultar_duckdb(warehouse: Path, *,
+                     limite: int | None = MAX_EXEMPLOS) -> Callable[[str], list[dict]] | None:
     """Consulta só-leitura no warehouse; None se ele não existe (não há exemplos)."""
     if not Path(warehouse).exists():
         return None
@@ -250,11 +292,12 @@ def consultar_duckdb(warehouse: Path) -> Callable[[str], list[dict]] | None:
     def consultar(sql: str) -> list[dict]:
         import duckdb
 
+        sufixo = f" limit {limite}" if limite is not None else ""
         with duckdb.connect(str(warehouse), read_only=True) as con:
             # Quebras de linha: o SQL do teste pode terminar num comentário "-- ...".
             # order by all: os mesmos 20 exemplos na mesma ordem todo dia; senão a assinatura
             # muda à toa e o publicador comenta todo dia (o anti-spam depende disso).
-            cur = con.execute(f"select * from (\n{sql}\n) order by all limit {MAX_EXEMPLOS}")
+            cur = con.execute(f"select * from (\n{sql}\n) order by all{sufixo}")
             colunas = [d[0] for d in cur.description]
             return [dict(zip(colunas, linha, strict=True)) for linha in cur.fetchall()]
 

@@ -155,3 +155,66 @@ def test_gerar_sem_run_results(tmp_path):
     r = gerar(last_run=tmp_path / "lr.json", run_results=tmp_path / "nada.json",
               warehouse=tmp_path / "nada.duckdb", saida=tmp_path / "a.json")
     assert r["alertas"] == []
+
+
+def test_pregao_incompleto_gera_alerta_de_aviso_com_tabela_e_o_que_fazer():
+    faltando = {
+        "BBAS3.SA": "2026-12-07",
+        "ITUB4.SA": "2026-12-07",
+        "MGLU3.SA": "2026-12-07",
+        "PETR4.SA": "2026-12-07",
+        "VALE3.SA": "2026-12-07",
+        "WEGE3.SA": "2026-12-07",
+    }
+    lr = {**ler("last_run_ok.json"), "pregao_incompleto": faltando}
+    r = coletar(lr, None)
+    assert "pipeline:pregao_incompleto" in r["escopo"]
+    alertas = por_chave(r)
+    assert set(alertas) == {"pipeline:pregao_incompleto"}
+    a = alertas["pipeline:pregao_incompleto"]
+    assert a["severidade"] == "aviso"
+    assert "6" in a["titulo"]
+    assert "| ticker | pregão esperado |" in a["corpo"]
+    for ticker in faltando:
+        assert f"| {ticker} | 2026-12-07 |" in a["corpo"]
+    assert "Yahoo" in a["corpo"]
+    assert "próximo" in a["corpo"]
+    assert "1 pregão" in a["corpo"]
+    assert "actions/runs/111" in a["corpo"]
+
+
+def test_pregao_incompleto_vazio_nao_gera_alerta_mas_entra_no_escopo():
+    lr = {**ler("last_run_ok.json"), "pregao_incompleto": {}}
+    r = coletar(lr, None)
+    assert r["alertas"] == []
+    assert "pipeline:pregao_incompleto" in r["escopo"]
+
+
+@pytest.mark.parametrize("incluir_nulo", [True, False])
+def test_pregao_incompleto_nulo_ou_ausente_nao_gera_alerta_e_fica_fora_do_escopo(incluir_nulo):
+    lr = dict(ler("last_run_ok.json"))
+    if incluir_nulo:
+        lr["pregao_incompleto"] = None
+    else:
+        lr.pop("pregao_incompleto", None)
+    r = coletar(lr, None)
+    assert r["alertas"] == []
+    assert "pipeline:pregao_incompleto" not in r["escopo"]
+
+
+def test_pregao_incompleto_assinatura_estavel_e_sensivel():
+    base = ler("last_run_ok.json")
+    a1 = por_chave(coletar(
+        {**base, "run_url": "https://x/runs/1", "pregao_incompleto": {"PETR4.SA": "2026-12-07"}},
+        None,
+    ))["pipeline:pregao_incompleto"]["assinatura"]
+    a2 = por_chave(coletar(
+        {**base, "run_url": "https://x/runs/2", "pregao_incompleto": {"PETR4.SA": "2026-12-07"}},
+        None,
+    ))["pipeline:pregao_incompleto"]["assinatura"]
+    a3 = por_chave(coletar(
+        {**base, "run_url": "https://x/runs/2", "pregao_incompleto": {"VALE3.SA": "2026-12-07"}},
+        None,
+    ))["pipeline:pregao_incompleto"]["assinatura"]
+    assert a1 == a2
+    assert a1 != a3

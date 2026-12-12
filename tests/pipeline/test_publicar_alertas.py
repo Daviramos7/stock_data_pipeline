@@ -214,3 +214,38 @@ def test_cliente_gh_monta_comandos():
     Proc.returncode, Proc.stderr = 1, "HTTP 403"
     with pytest.raises(RuntimeError, match="403"):
         gh.fechar(7)
+
+
+def test_ciclo_de_vida_pregao_incompleto_abre_dedup_e_fecha():
+    from stock_pipeline.pipeline.alertas import coletar
+
+    base = {
+        "iniciado_em_brt": "2026-12-08T02:09:00-03:00",
+        "iniciado_em_utc": "2026-12-08T05:09:00+00:00",
+        "status": "ok",
+        "run_url": "https://x/actions/runs/1",
+    }
+    gh = FakeGitHub()
+    # 1) Detectou pregão incompleto -> abre Issue de aviso
+    d1 = coletar({**base, "pregao_incompleto": {"PETR4.SA": "2026-12-07"}}, None)
+    gh.rodar(d1, T0)
+    assert len(gh.issues) == 1
+    assert gh.issues[1]["labels"] == ["alerta-pipeline", "alerta:aviso"]
+    assert "<!-- chave: pipeline:pregao_incompleto -->" in gh.issues[1]["body"]
+
+    # 2) Repetiu igual no mesmo dia com outro run_url -> dedup, não comenta
+    d2 = coletar({**base, "run_url": "https://x/actions/runs/2",
+                  "pregao_incompleto": {"PETR4.SA": "2026-12-07"}}, None)
+    assert gh.rodar(d2, T0 + timedelta(hours=4)) == []
+
+    # 3) Run com pregao_incompleto=None (não verificado) -> fora do escopo, não fecha
+    d3 = coletar({**base, "status": "falha", "etapa_falhou": "ingestao", "erro": "rede",
+                  "pregao_incompleto": None}, None)
+    gh.rodar(d3, T0 + timedelta(hours=5))
+    assert gh.issues[1]["state"] == "open"
+
+    # 4) Pregão completo ({}) -> comenta resolvido e fecha sozinho
+    d4 = coletar({**base, "run_url": "https://x/actions/runs/4", "pregao_incompleto": {}}, None)
+    gh.rodar(d4, T0 + timedelta(hours=6))
+    assert gh.issues[1]["state"] == "closed"
+    assert "Resolvido" in gh.issues[1]["comments"][-1]["body"]

@@ -19,6 +19,7 @@ data/_dbt/target/   │   (stock_pipeline/pipeline/alertas.py)        (gh issue 
 | Chave | Severidade | O que é |
 | --- | --- | --- |
 | `falha-pipeline` | erro | Uma etapa do orquestrador caiu (ingestão, dbt ou export), ou ele nem rodou. Nada é publicado. |
+| `pipeline:pregao_incompleto` | aviso | Depois do dbt, um ou mais tickers ficaram sem linha no `fato_cotacao_diaria` para o último pregão da sua bolsa (`data < fim_exclusivo`). O gold parcial é publicado normalmente e o `ja-rodou` não pula os próximos disparos do dia. |
 | `dbt:fato_desatualizado` | erro | Freshness: a última data do fato, por bolsa, tem que ser o último pregão do calendário **antes** de `hoje`, com tolerância de 1 pregão. |
 | `dbt:pregao_faltando` | erro | Há pregão no calendário sem linha no fato (ignora `pregao_ausente_na_fonte`). |
 | `dbt:linha_sem_pregao` | erro | Linha em dia sem pregão (ignora `linha_fantasma`). |
@@ -51,7 +52,9 @@ Só são consideradas Issues **abertas** com o rótulo `alerta-pipeline` e o mar
    ou se o último comentário do bot tem 7 dias ou mais. Se mudou, o comentário traz o corpo novo.
 3. **Fecha**: Issue aberta cuja chave não apareceu neste run → comenta "Resolvido no run <url>"
    e fecha. Só vale para chaves que o run de fato verificou (`escopo`): se a ingestão caiu e
-   o dbt nem rodou, as Issues `dbt:*` ficam como estão.
+   o dbt nem rodou, as Issues `dbt:*` ficam como estão; da mesma forma, `pipeline:pregao_incompleto`
+   só entra em `escopo` quando `pregao_incompleto` é um dict no `last_run.json` (se ficou `null`
+   ou ausente, a Issue aberta não fecha por engano).
 4. Se o problema voltar depois de fechado, abre uma Issue nova.
 
 Robustez: o passo nunca derruba o job (`continue-on-error` e o script sai 0; erro na API
