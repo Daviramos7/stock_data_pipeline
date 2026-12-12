@@ -3,7 +3,7 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem
 [SemVer](https://semver.org/lang/pt-BR/). Números citados vêm de medição registrada nos docs indicados.
 
-## [Não lançado] — vira v2.0.0 na Fase 8
+## [2.0.0] - 2026-12-14
 
 A v2 transforma o dashboard que baixava cotações na hora num pipeline diário (bronze → silver → gold) que o
 app passa a ler.
@@ -21,6 +21,8 @@ app passa a ler.
 - Gatilho externo diário pelo cron-job.org, porque o cron nativo do Actions atrasa horas (`docs/fase5/gatilho-externo.md`).
 - Ruff no CI (#15).
 - ADR-001 (stack) e ADR-002 (sem retenção do bronze; export do gold já atômico).
+- Detecção de pregão incompleto: `pregao_incompleto` no last_run, alerta de aviso e reexecução no mesmo dia (#23).
+- Triagem do salto da NVDA em 23/11/2026 (volta do CEO) em `eventos_conhecidos`.
 
 ### Alterado
 - Código reorganizado em módulos sem mudar o comportamento (#1).
@@ -38,3 +40,5 @@ app passa a ler.
 ## v1
 
 Dashboard Streamlit que baixava as cotações do yfinance a cada acesso, sem armazenamento nem histórico.
+
+[2.0.0]: https://github.com/Daviramos7/stock_data_pipeline/releases/tag/v2.0.0
