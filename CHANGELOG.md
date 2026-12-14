@@ -3,6 +3,14 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versões seguem
 [SemVer](https://semver.org/lang/pt-BR/). Números citados vêm de medição registrada nos docs indicados.
 
+## [Unreleased]
+
+### Corrigido
+- `pregao_incompleto` ignora pregão registrado como `pregao_ausente_na_fonte` e passa a esperar o pregão
+  anterior, o mesmo critério do teste dbt `pregao_faltando` (#26).
+- Publicador de alertas renomeia a Issue aberta quando o título do alerta muda (a #8 seguia com
+  "8 linha(s)" depois de cair para 3).
+
 ## [2.0.0] - 2026-12-12
 
 A v2 transforma o dashboard que baixava cotações na hora num pipeline diário (bronze → silver → gold) que o

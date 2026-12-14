@@ -5,7 +5,8 @@
 Ciclo de vida (docs/fase6/alertas.md), só em Issues ABERTAS com o rótulo `alerta-pipeline`
 e o marcador `<!-- chave: X -->` no corpo:
 - chave nova                 -> cria a Issue `[pipeline] <título>` (rótulos alerta-pipeline + alerta:<sev>);
-- chave já aberta            -> comenta "ainda ocorrendo" SÓ se a assinatura (conteúdo) mudou
+- chave já aberta            -> renomeia se o título do alerta mudou (ex.: nº de linhas);
+                                comenta "ainda ocorrendo" SÓ se a assinatura (conteúdo) mudou
                                 ou se o último comentário do bot tem 7 dias ou mais (anti-spam);
 - aberta e ausente neste run -> comenta "resolvido" e fecha, mas só se a chave está no `escopo`
                                 que o run verificou (se o dbt não rodou, Issue dbt:* fica como está).
@@ -69,6 +70,9 @@ class ClienteGh:
     def comentar(self, numero: int, corpo: str) -> None:
         self._gh("issue", "comment", str(numero), "--body-file", "-", entrada=corpo)
 
+    def renomear(self, numero: int, titulo: str) -> None:
+        self._gh("issue", "edit", str(numero), "--title", titulo)
+
     def fechar(self, numero: int) -> None:
         self._gh("issue", "close", str(numero), "--reason", "completed")
 
@@ -77,7 +81,7 @@ class ClienteGh:
 
 @dataclass
 class Acao:
-    tipo: str  # "criar" | "comentar" | "fechar"
+    tipo: str  # "criar" | "renomear" | "comentar" | "fechar"
     chave: str
     titulo: str = ""
     corpo: str = ""
@@ -128,11 +132,16 @@ def planejar(dados: dict, abertas: list[dict], agora: datetime) -> list[Acao]:
         vistas.add(chave)
         marcas = f"<!-- chave: {chave} -->\n<!-- assinatura: {assin} -->\n"
         issue = por_chave.get(chave)
+        titulo = f"[pipeline] {a['titulo']}"
         if issue is None:
-            acoes.append(Acao("criar", chave, titulo=f"[pipeline] {a['titulo']}",
+            acoes.append(Acao("criar", chave, titulo=titulo,
                               corpo=marcas + a["corpo"],
                               rotulos=(ROTULO, f"alerta:{a['severidade']}"), motivo="chave nova"))
             continue
+        if issue.get("title") != titulo:
+            # Fora do anti-spam: editar título não notifica ninguém e só acontece quando muda.
+            acoes.append(Acao("renomear", chave, titulo=titulo, numero=issue["number"],
+                              motivo="título mudou"))
         assin_antiga, ultimo = _estado_issue(issue)
         mudou = assin_antiga != assin
         velho = agora - ultimo >= ANTI_SPAM
@@ -171,6 +180,8 @@ def executar(acoes: list[Acao], cliente) -> int:
         try:
             if acao.tipo == "criar":
                 cliente.criar(acao.titulo, acao.corpo, list(acao.rotulos))
+            elif acao.tipo == "renomear":
+                cliente.renomear(acao.numero, acao.titulo)
             elif acao.tipo == "comentar":
                 cliente.comentar(acao.numero, acao.corpo)
             elif acao.tipo == "fechar":
