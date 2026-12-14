@@ -50,6 +50,8 @@ Só são consideradas Issues **abertas** com o rótulo `alerta-pipeline` e o mar
 2. **Comenta**: chave continua aparecendo → comenta "Ainda ocorrendo em <data>, run <url>"
    **só** se a assinatura mudou (hash do conteúdo: contagem + exemplos, sem link e sem data)
    ou se o último comentário do bot tem 7 dias ou mais. Se mudou, o comentário traz o corpo novo.
+   Se o título do alerta mudou (ex.: o número de linhas no título), a Issue é renomeada com
+   `gh issue edit --title`, fora do anti-spam: editar título não notifica e só acontece quando muda.
 3. **Fecha**: Issue aberta cuja chave não apareceu neste run → comenta "Resolvido no run <url>"
    e fecha. Só vale para chaves que o run de fato verificou (`escopo`): se a ingestão caiu e
    o dbt nem rodou, as Issues `dbt:*` ficam como estão; da mesma forma, `pipeline:pregao_incompleto`

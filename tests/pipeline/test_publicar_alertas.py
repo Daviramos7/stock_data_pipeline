@@ -47,6 +47,10 @@ class FakeGitHub:
         self._talvez_falhar("comentar")
         self.issues[numero]["comments"].append({"body": corpo, "createdAt": iso(self.agora)})
 
+    def renomear(self, numero, titulo):
+        self._talvez_falhar("renomear")
+        self.issues[numero]["title"] = titulo
+
     def fechar(self, numero):
         self._talvez_falhar("fechar")
         self.issues[numero]["state"] = "closed"
@@ -205,11 +209,13 @@ def test_cliente_gh_monta_comandos():
     gh.criar("[pipeline] t", "corpo", ["alerta-pipeline", "alerta:aviso"])
     gh.comentar(7, "oi")
     gh.fechar(7)
+    gh.renomear(7, "[pipeline] novo")
     assert chamadas[0][0][:6] == ["gh", "issue", "list", "--label", "alerta-pipeline", "--state"]
     assert chamadas[1] == (["gh", "issue", "create", "--title", "[pipeline] t", "--body-file", "-",
                             "--label", "alerta-pipeline", "--label", "alerta:aviso"], "corpo")
     assert chamadas[2] == (["gh", "issue", "comment", "7", "--body-file", "-"], "oi")
     assert chamadas[3][0] == ["gh", "issue", "close", "7", "--reason", "completed"]
+    assert chamadas[4][0] == ["gh", "issue", "edit", "7", "--title", "[pipeline] novo"]
 
     Proc.returncode, Proc.stderr = 1, "HTTP 403"
     with pytest.raises(RuntimeError, match="403"):
@@ -249,3 +255,42 @@ def test_ciclo_de_vida_pregao_incompleto_abre_dedup_e_fecha():
     gh.rodar(d4, T0 + timedelta(hours=6))
     assert gh.issues[1]["state"] == "closed"
     assert "Resolvido" in gh.issues[1]["comments"][-1]["body"]
+
+
+def test_titulo_mudou_renomeia_a_issue_junto_com_o_comentario():
+    # Caso real da #8: abriu com "8 linha(s)", o bot comentou 3 e o título ficou 8.
+    gh = FakeGitHub()
+    gh.rodar(dados(alerta(assinatura="a8", titulo="Teste dbt salto: 8 linha(s)")))
+    acoes = gh.rodar(dados(alerta(assinatura="a3", titulo="Teste dbt salto: 3 linha(s)")),
+                     T0 + timedelta(days=1))
+    assert [a.tipo for a in acoes] == ["renomear", "comentar"]
+    assert gh.issues[1]["title"] == "[pipeline] Teste dbt salto: 3 linha(s)"
+    assert len(gh.issues[1]["comments"]) == 1
+
+
+def test_titulo_desatualizado_renomeia_mesmo_sem_comentar_no_anti_spam():
+    # Issue antiga com título velho e assinatura igual: corrige o título sem gerar comentário.
+    gh = FakeGitHub()
+    gh.rodar(dados(alerta(assinatura="a3", titulo="Teste dbt salto: 3 linha(s)")))
+    gh.issues[1]["title"] = "[pipeline] Teste dbt salto: 8 linha(s)"
+    acoes = gh.rodar(dados(alerta(assinatura="a3", titulo="Teste dbt salto: 3 linha(s)")),
+                     T0 + timedelta(days=1))
+    assert [a.tipo for a in acoes] == ["renomear"]
+    assert gh.issues[1]["title"] == "[pipeline] Teste dbt salto: 3 linha(s)"
+    assert gh.issues[1]["comments"] == []
+
+
+def test_titulo_igual_nao_renomeia():
+    gh = FakeGitHub()
+    gh.rodar(dados(alerta()))
+    gh.rodar(dados(alerta(assinatura="bbb")), T0 + timedelta(days=1))
+    assert "renomear" not in gh.chamadas
+
+
+def test_falha_ao_renomear_nao_impede_o_comentario(capsys):
+    gh = FakeGitHub(falhar={"renomear"})
+    gh.rodar(dados(alerta(assinatura="a8", titulo="t8")))
+    gh.rodar(dados(alerta(assinatura="a3", titulo="t3")), T0 + timedelta(days=1))
+    assert gh.issues[1]["title"] == "[pipeline] t8"
+    assert len(gh.issues[1]["comments"]) == 1
+    assert "::warning::falhou: RENOMEAR #1" in capsys.readouterr().out
