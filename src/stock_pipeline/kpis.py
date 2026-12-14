@@ -28,6 +28,7 @@ class KpiCard:
     delta: str | None = None
     ajuda: str | None = None
     delta_color: str = "normal"
+    rotulo: str | None = None
 
 
 def _numero_valido(valor) -> bool:
@@ -69,6 +70,11 @@ def montar_kpis(df: pd.DataFrame, moeda: str) -> dict[str, KpiCard]:
     ultimo = df.iloc[-1]
     penultimo = df.iloc[-2]
 
+    # A data vai no rótulo: sem ela, faltando o último pregão no gold, o card mostraria o
+    # fechamento anterior como se fosse o atual.
+    data_ult = pd.to_datetime(ultimo.get("data"), errors="coerce")
+    rotulo_preco = "Fechamento" if pd.isna(data_ult) else f"Fechamento em {data_ult:%d/%m/%Y}"
+
     fechamento = ultimo.get("fechamento")
     fechamento_ant = penultimo.get("fechamento")
     if _numero_valido(fechamento):
@@ -80,9 +86,10 @@ def montar_kpis(df: pd.DataFrame, moeda: str) -> dict[str, KpiCard]:
             delta_preco = f"{var_pct:.2f}%"
         else:
             delta_preco = None
-        card_preco = KpiCard(valor=valor_preco, delta=delta_preco)
+        card_preco = KpiCard(valor=valor_preco, delta=delta_preco, rotulo=rotulo_preco)
     else:
-        card_preco = KpiCard(valor=SEM_DADO, ajuda="Preço indisponível no período.")
+        card_preco = KpiCard(valor=SEM_DADO, ajuda="Preço indisponível no período.",
+                             rotulo=rotulo_preco)
 
     rsi = ultimo.get("RSI")
     if _numero_valido(rsi):
