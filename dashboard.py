@@ -91,6 +91,9 @@ st.sidebar.subheader("🗄️ Fonte dos dados")
 if usar_gold:
     calendario = carregar_calendario_cache()
     ultimas_por_bolsa = ultima_data_por_bolsa(fato)
+    aviso_incompleto = leitura_gold.aviso_pregao_incompleto(last_run)
+    if aviso_incompleto:
+        st.warning(aviso_incompleto)
     if calendario is not None:
         hoje = leitura_gold.hoje_brt()
         run_url = last_run.get("run_url")
@@ -137,7 +140,7 @@ if not df_analise.empty:
     col1, col2, col3, col4 = st.columns(4)
     kpis = montar_kpis(df_analise, moeda_do_ticker(ticker_selecionado))
 
-    col1.metric("Preço Atual", kpis["preco"].valor, kpis["preco"].delta, help=kpis["preco"].ajuda)
+    col1.metric(kpis["preco"].rotulo or "Fechamento", kpis["preco"].valor, kpis["preco"].delta, help=kpis["preco"].ajuda)
     col2.metric("RSI (14d)", kpis["rsi"].valor, delta=kpis["rsi"].delta, help=kpis["rsi"].ajuda)
     col3.metric(
         "Volatilidade Anual",

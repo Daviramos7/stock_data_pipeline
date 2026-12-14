@@ -217,3 +217,15 @@ def test_valores_nan_ou_inf_nunca_vazam_para_os_cards():
         assert "inf" not in card.valor.lower()
         assert card.delta is None
 
+
+
+def test_card_de_preco_traz_a_data_do_fechamento():
+    df, _ = processar_indicadores(_serie_sintetica(30))
+    kpis = montar_kpis(df, "R$")
+    assert kpis["preco"].rotulo == f"Fechamento em {df['data'].iloc[-1]:%d/%m/%Y}"
+
+
+def test_card_de_preco_sem_coluna_de_data_usa_rotulo_generico():
+    df, _ = processar_indicadores(_serie_sintetica(30))
+    kpis = montar_kpis(df.drop(columns=["data"]), "R$")
+    assert kpis["preco"].rotulo == "Fechamento"

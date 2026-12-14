@@ -10,6 +10,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
   anterior, o mesmo critério do teste dbt `pregao_faltando` (#26).
 - Publicador de alertas renomeia a Issue aberta quando o título do alerta muda (a #8 seguia com
   "8 linha(s)" depois de cair para 3).
+- App: o card "Preço Atual" vira "Fechamento em dd/mm/aaaa", com a data do pregão; sem ela, faltando o
+  último pregão no gold, o fechamento anterior aparecia como atual.
+- App: avisa quando o último run registrou `pregao_incompleto`, citando ticker e pregão. O aviso por
+  calendário continua com limite de 2 pregões, para não alarmar toda manhã antes do run do dia.
 
 ## [2.0.0] - 2026-12-12
 

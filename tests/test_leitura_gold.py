@@ -245,3 +245,33 @@ def test_pregoes_atrasados_aceita_timestamp_e_separa_bolsa():
     # 20/11 é pregão na NYSE-NASDAQ mas feriado na B3
     assert pregoes_atrasados(cal, "B3", pd.Timestamp("2026-11-19"), date(2026, 11, 23)) == 0
     assert pregoes_atrasados(cal, "NYSE-NASDAQ", pd.Timestamp("2026-11-19"), date(2026, 11, 23)) == 1
+
+
+URL = "https://x/actions/runs/9"
+
+
+@pytest.mark.parametrize("valor", [None, {}, "lixo"])
+def test_aviso_pregao_incompleto_sem_falta(valor):
+    assert leitura_gold.aviso_pregao_incompleto({"pregao_incompleto": valor}) is None
+
+
+def test_aviso_pregao_incompleto_campo_ausente_ou_sem_last_run():
+    assert leitura_gold.aviso_pregao_incompleto({"status": "ok"}) is None
+    assert leitura_gold.aviso_pregao_incompleto({}) is None
+    assert leitura_gold.aviso_pregao_incompleto(None) is None
+
+
+def test_aviso_pregao_incompleto_lista_tickers_por_pregao():
+    lr = {"run_url": URL, "pregao_incompleto": {
+        "VALE3.SA": "2026-12-11", "PETR4.SA": "2026-12-11", "AAPL": "2026-12-10"}}
+    assert leitura_gold.aviso_pregao_incompleto(lr) == (
+        "O último run não trouxe todos os pregões: falta 10/12/2026 de AAPL; "
+        "falta 11/12/2026 de PETR4.SA, VALE3.SA. "
+        "Para esses ativos, o fechamento mostrado é de um pregão anterior; "
+        f"[veja o último run]({URL})."
+    )
+
+
+def test_aviso_pregao_incompleto_sem_run_url():
+    lr = {"pregao_incompleto": {"PETR4.SA": "2026-12-11"}}
+    assert leitura_gold.aviso_pregao_incompleto(lr).endswith("veja o último run.")

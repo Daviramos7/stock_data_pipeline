@@ -77,8 +77,8 @@ def test_kpis_batem_com_o_gold(monkeypatch, gold_dir, sem_yfinance, ticker):
     # KPIs exibidos (strings formatadas) = formato da linha do gold
     metricas = {m.label: m for m in at.metric}
     var = (ult["adj_close"] - pen["adj_close"]) / pen["adj_close"] * 100
-    assert metricas["Preço Atual"].value == f"{moeda_do_ticker(ticker)} {ult['adj_close']:.2f}"
-    assert metricas["Preço Atual"].delta == f"{var:.2f}%"
+    assert metricas[f"Fechamento em {ult['data']:%d/%m/%Y}"].value == f"{moeda_do_ticker(ticker)} {ult['adj_close']:.2f}"
+    assert metricas[f"Fechamento em {ult['data']:%d/%m/%Y}"].delta == f"{var:.2f}%"
     assert metricas["RSI (14d)"].value == f"{ult['rsi_14']:.1f}"
     assert metricas["Volatilidade Anual"].value == f"{ult['volatilidade_anual']:.1f}%"
     tendencia = "Alta" if ult["adj_close"] > ult["sma_20"] else "Baixa"
@@ -236,3 +236,37 @@ def test_gold_ativo_historico_curto_mostra_traco_e_ajuda(monkeypatch, tmp_path, 
     assert metricas["Tendência (20d)"].value == "—"
     assert "20 pregões" in (metricas["Tendência (20d)"].help or "")
 
+
+
+def test_card_de_preco_mostra_a_data_do_ultimo_pregao(monkeypatch, gold_dir, sem_yfinance):
+    at = _abrir(monkeypatch, gold_dir, "PETR4.SA")
+    assert not at.exception, at.exception
+    assert at.metric[0].label == "Fechamento em 19/11/2026"
+
+
+def test_pregao_incompleto_no_last_run_avisa_mesmo_com_um_pregao_de_atraso(
+    monkeypatch, tmp_path, sem_yfinance
+):
+    # 24/11: atraso de 1 pregão pelo calendário (sem aviso), mas o run registrou a falta.
+    lr = {**LAST_RUN, "pregao_incompleto": {"PETR4.SA": "2026-11-23"}}
+    escrever_gold(tmp_path, last_run=lr)
+    at = _abrir(monkeypatch, tmp_path, hoje=date(2026, 11, 24))
+    assert not at.exception, at.exception
+    avisos = [w.value for w in at.warning]
+    assert len(avisos) == 1
+    assert "falta 23/11/2026 de PETR4.SA" in avisos[0]
+
+
+def test_pregao_incompleto_vazio_nao_avisa(monkeypatch, tmp_path, sem_yfinance):
+    escrever_gold(tmp_path, last_run={**LAST_RUN, "pregao_incompleto": {}})
+    at = _abrir(monkeypatch, tmp_path, hoje=date(2026, 11, 24))
+    assert not at.exception, at.exception
+    assert not at.warning
+
+
+def test_pregao_incompleto_avisa_mesmo_sem_calendario(monkeypatch, tmp_path, sem_yfinance):
+    lr = {**LAST_RUN, "pregao_incompleto": {"AAPL": "2026-11-23"}}
+    escrever_gold(tmp_path, last_run=lr, dim_calendario=None)
+    at = _abrir(monkeypatch, tmp_path, hoje=date(2026, 11, 24))
+    assert not at.exception, at.exception
+    assert any("falta 23/11/2026 de AAPL" in w.value for w in at.warning)

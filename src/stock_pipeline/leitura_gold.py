@@ -158,6 +158,30 @@ def carregar_calendario(base: str | None = None) -> pd.DataFrame | None:
     return cal
 
 
+def aviso_pregao_incompleto(last_run: dict | None) -> str | None:
+    """Texto do aviso quando o último run registrou tickers sem o último pregão; None se não.
+
+    Usa `pregao_incompleto` do last_run.json (calculado pelo pipeline por ticker, contra o
+    calendário da bolsa). Diferente do aviso por calendário, não dispara antes do run do dia.
+    """
+    incompleto = (last_run or {}).get("pregao_incompleto")
+    if not isinstance(incompleto, dict) or not incompleto:
+        return None
+    por_pregao: dict[str, list[str]] = {}
+    for ticker, pregao in incompleto.items():
+        por_pregao.setdefault(str(pregao), []).append(str(ticker))
+    partes = [
+        f"falta {pd.Timestamp(pregao):%d/%m/%Y} de {', '.join(sorted(tickers))}"
+        for pregao, tickers in sorted(por_pregao.items())
+    ]
+    run_url = (last_run or {}).get("run_url")
+    acao_run = f"[veja o último run]({run_url})" if run_url else "veja o último run"
+    return (
+        f"O último run não trouxe todos os pregões: {'; '.join(partes)}. "
+        f"Para esses ativos, o fechamento mostrado é de um pregão anterior; {acao_run}."
+    )
+
+
 def pregoes_atrasados(
     calendario: pd.DataFrame, bolsa: str, ultima: date, hoje: date
 ) -> int:
