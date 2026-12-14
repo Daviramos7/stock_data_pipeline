@@ -43,7 +43,7 @@ Cada número tem origem e data; nada aqui é estimado.
 | Tickers | 10 (6 B3 + 4 EUA), desde 2015-01-02 | idem; [ADR-001](docs/adr/ADR-001-stack.md) |
 | Tempo do pipeline no runner (ingestão + dbt + export) | 9,15 s (2,12 + 6,93 + 0,07) | `duracao_s` em [`status/last_run.json`](status/last_run.json) ([run de 12/12/2026](https://github.com/Daviramos7/stock_data_pipeline/actions/runs/48999110619)) |
 | `dbt build` | 44 PASS, 1 WARN, 0 ERROR | idem |
-| Testes Python (`pytest -q`) | 200 passando | rodado localmente em 14/12/2026 |
+| Testes Python (`pytest -q`) | 202 passando | rodado localmente em 14/12/2026 |
 | Abrir o app, cache vazio (mediana de 5) | 1,28 s (antigo: 0,65 s) | [`docs/fase7/medicoes.md`](docs/fase7/medicoes.md) (05/12/2026) |
 | Abrir o app, gold em cache (mediana de 5) | 0,07 s | idem |
 | Gold baixado pelo app (`fato_cotacao_diaria.parquet`) | 2,8 MB | idem |

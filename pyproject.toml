@@ -24,3 +24,7 @@ extend-exclude = ["venv", "dbt", "docs"]
 select = ["E", "F", "W", "I", "B", "UP"]
 # E501 fica de fora até decidir sobre `ruff format`.
 ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# O dashboard precisa recarregar o stock_pipeline (se o código mudou) ANTES de importá-lo.
+"dashboard.py" = ["E402"]

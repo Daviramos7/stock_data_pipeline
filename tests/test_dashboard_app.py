@@ -1,4 +1,5 @@
 """O dashboard de verdade (streamlit AppTest) lendo um gold de fixture local, sem rede."""
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -270,3 +271,33 @@ def test_pregao_incompleto_avisa_mesmo_sem_calendario(monkeypatch, tmp_path, sem
     at = _abrir(monkeypatch, tmp_path, hoje=date(2026, 11, 24))
     assert not at.exception, at.exception
     assert any("falta 23/11/2026 de AAPL" in w.value for w in at.warning)
+
+
+def test_modulo_antigo_em_memoria_e_recarregado_quando_o_codigo_muda(
+    monkeypatch, gold_dir, sem_yfinance
+):
+    # Caso real de 14/12/2026: o Streamlit Cloud puxou a main nova, reexecutou o dashboard.py,
+    # mas o processo seguia com o leitura_gold antigo no sys.modules (sem aviso_pregao_incompleto).
+    # Os módulos trocados voltam no fim: os outros testes fazem patch nos objetos originais.
+    for nome in [n for n in sys.modules if n.split(".")[0] == "stock_pipeline"]:
+        monkeypatch.setitem(sys.modules, nome, sys.modules[nome])
+    at = _abrir(monkeypatch, gold_dir)
+    assert not at.exception, at.exception
+    pacote = sys.modules["stock_pipeline"]
+    modulo = sys.modules["stock_pipeline.leitura_gold"]
+    assert pacote._assinatura_fonte  # o dashboard grava a assinatura dos arquivos
+
+    monkeypatch.delattr(modulo, "aviso_pregao_incompleto")  # "versão antiga" em memória
+    monkeypatch.setattr(pacote, "_assinatura_fonte", "assinatura-de-outro-deploy")
+    at.run()
+    assert not at.exception, at.exception
+    assert hasattr(sys.modules["stock_pipeline.leitura_gold"], "aviso_pregao_incompleto")
+    assert sys.modules["stock_pipeline.leitura_gold"] is not modulo
+
+
+def test_sem_mudanca_no_codigo_nao_reimporta(monkeypatch, gold_dir, sem_yfinance):
+    at = _abrir(monkeypatch, gold_dir)
+    modulo = sys.modules["stock_pipeline.leitura_gold"]
+    at.run()
+    assert not at.exception, at.exception
+    assert sys.modules["stock_pipeline.leitura_gold"] is modulo

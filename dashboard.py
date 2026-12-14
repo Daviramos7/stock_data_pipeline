@@ -5,6 +5,35 @@ from pathlib import Path
 # sem instalar o pacote; por isso colocamos src/ no path antes de importá-lo.
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
+
+def _recarregar_stock_pipeline_se_mudou() -> None:
+    """Tira o stock_pipeline do sys.modules se os arquivos mudaram desde o import.
+
+    O Streamlit Cloud, ao puxar a main nova, reexecuta este script no mesmo processo, mas os
+    módulos já importados ficam na versão antiga: em 14/12/2026 o app quebrou com
+    AttributeError (dashboard novo chamando função que o leitura_gold antigo não tinha).
+    Sem assinatura gravada (1ª execução no processo) só grava: não reimporta à toa.
+    """
+    import hashlib
+
+    raiz = Path(__file__).resolve().parent / "src" / "stock_pipeline"
+    h = hashlib.sha1()
+    for arq in sorted(raiz.rglob("*.py")):
+        st_ = arq.stat()
+        h.update(f"{arq.relative_to(raiz)}:{st_.st_mtime_ns}:{st_.st_size};".encode())
+    assinatura = h.hexdigest()
+    pacote = sys.modules.get("stock_pipeline")
+    anterior = getattr(pacote, "_assinatura_fonte", None) if pacote else None
+    if anterior is not None and anterior != assinatura:
+        for nome in [n for n in sys.modules if n.split(".")[0] == "stock_pipeline"]:
+            del sys.modules[nome]
+    import stock_pipeline
+
+    stock_pipeline._assinatura_fonte = assinatura
+
+
+_recarregar_stock_pipeline_se_mudou()
+
 from datetime import timedelta
 
 import pandas as pd

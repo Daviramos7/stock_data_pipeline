@@ -14,6 +14,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
   último pregão no gold, o fechamento anterior aparecia como atual.
 - App: avisa quando o último run registrou `pregao_incompleto`, citando ticker e pregão. O aviso por
   calendário continua com limite de 2 pregões, para não alarmar toda manhã antes do run do dia.
+- App: recarrega os módulos de `src/stock_pipeline` quando o código muda. O Streamlit Cloud reexecuta o
+  `dashboard.py` novo no mesmo processo, com os módulos antigos em memória; em 14/12/2026 isso derrubou o
+  app (AttributeError) até um reboot manual.
 
 ## [2.0.0] - 2026-12-12
 
