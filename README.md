@@ -13,7 +13,7 @@ Pipeline diário de cotações da B3 e dos EUA com camadas bronze/silver/gold, d
 
 ```mermaid
 flowchart LR
-    Y[yfinance] --> GA["GitHub Actions<br/>cron seg–sáb 06:17 BRT"]
+    Y[yfinance] --> GA["GitHub Actions<br/>3 crons seg–sáb + gatilho externo 07:07 BRT"]
     GA --> B["bronze<br/>bruto + proventos/splits"]
     B --> S["silver<br/>Parquet, merge por ticker×data"]
     S --> D["dbt-duckdb<br/>gold + testes"]
@@ -43,7 +43,7 @@ Cada número tem origem e data; nada aqui é estimado.
 | Tickers | 10 (6 B3 + 4 EUA), desde 2015-01-02 | idem; [ADR-001](docs/adr/ADR-001-stack.md) |
 | Tempo do pipeline no runner (ingestão + dbt + export) | 9,15 s (2,12 + 6,93 + 0,07) | `duracao_s` em [`status/last_run.json`](status/last_run.json) ([run de 12/12/2026](https://github.com/Daviramos7/stock_data_pipeline/actions/runs/48999110619)) |
 | `dbt build` | 44 PASS, 1 WARN, 0 ERROR | idem |
-| Testes Python (`pytest -q`) | 180 passando | rodado localmente em 12/12/2026 |
+| Testes Python (`pytest -q`) | 188 passando | rodado localmente em 14/12/2026 (main em `a804c46`) |
 | Abrir o app, cache vazio (mediana de 5) | 1,28 s (antigo: 0,65 s) | [`docs/fase7/medicoes.md`](docs/fase7/medicoes.md) (05/12/2026) |
 | Abrir o app, gold em cache (mediana de 5) | 0,07 s | idem |
 | Gold baixado pelo app (`fato_cotacao_diaria.parquet`) | 2,8 MB | idem |
