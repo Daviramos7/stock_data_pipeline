@@ -227,7 +227,7 @@ TICKERS_EUA = ["AAPL", "GOOGL", "MSFT", "NVDA"]
 ATIVOS_PADRAO = [(t, "B3") for t in TICKERS_B3] + [(t, "NYSE-NASDAQ") for t in TICKERS_EUA]
 
 
-def _criar_warehouse(caminho, ativos, calendario, fato):
+def _criar_warehouse(caminho, ativos, calendario, fato, excecoes=()):
     import duckdb
 
     caminho.parent.mkdir(parents=True, exist_ok=True)
@@ -235,12 +235,15 @@ def _criar_warehouse(caminho, ativos, calendario, fato):
         con.execute("create table dim_ativo (ticker varchar, bolsa varchar)")
         con.execute("create table dim_calendario (bolsa varchar, data date, eh_pregao boolean)")
         con.execute("create table fato_cotacao_diaria (ticker varchar, data date)")
+        con.execute("create table excecoes_fonte (bolsa varchar, data date, tipo varchar)")
         if ativos:
             con.executemany("insert into dim_ativo values (?, ?)", ativos)
         if calendario:
             con.executemany("insert into dim_calendario values (?, ?, ?)", calendario)
         if fato:
             con.executemany("insert into fato_cotacao_diaria values (?, ?)", fato)
+        if excecoes:
+            con.executemany("insert into excecoes_fonte values (?, ?, ?)", excecoes)
 
 
 def test_pregao_incompleto_tudo_completo_retorna_vazio_e_exporta(tmp_path):
@@ -341,3 +344,54 @@ def test_dbt_falha_nao_calcula_pregao_incompleto(tmp_path):
     r = rodar(tmp_path, dbt=falha)
     assert r["status"] == "falha"
     assert r["pregao_incompleto"] is None
+
+
+CALENDARIO_4_E_7 = [
+    ("B3", date(2026, 12, 4), True),
+    ("B3", date(2026, 12, 7), True),
+    ("NYSE-NASDAQ", date(2026, 12, 4), True),
+    ("NYSE-NASDAQ", date(2026, 12, 7), True),
+]
+
+
+def test_pregao_ausente_na_fonte_nao_acusa_e_espera_o_pregao_anterior(tmp_path):
+    # 07/12 é pregão da B3 que o Yahoo reconhecidamente não tem: a B3 passa a esperar 04/12.
+    fato = (
+        [(t, date(2026, 12, 4)) for t in TICKERS_B3]
+        + [(t, date(2026, 12, 7)) for t in TICKERS_EUA]
+    )
+    excecoes = [("B3", date(2026, 12, 7), "pregao_ausente_na_fonte")]
+    db = caminho_warehouse(tmp_path)
+    _criar_warehouse(db, ATIVOS_PADRAO, CALENDARIO_4_E_7, fato, excecoes)
+    assert verificar_pregao_incompleto(db, date(2026, 12, 8)) == {}
+
+
+def test_pregao_ausente_na_fonte_ainda_cobra_o_pregao_anterior(tmp_path):
+    # Com 07/12 ausente na fonte, quem também não tem 04/12 continua incompleto (em 04/12).
+    fato = (
+        [(t, date(2026, 12, 4)) for t in TICKERS_B3 if t != "PETR4.SA"]
+        + [(t, date(2026, 12, 7)) for t in TICKERS_EUA]
+    )
+    excecoes = [("B3", date(2026, 12, 7), "pregao_ausente_na_fonte")]
+    db = caminho_warehouse(tmp_path)
+    _criar_warehouse(db, ATIVOS_PADRAO, CALENDARIO_4_E_7, fato, excecoes)
+    assert verificar_pregao_incompleto(db, date(2026, 12, 8)) == {"PETR4.SA": "2026-12-04"}
+
+
+@pytest.mark.parametrize(
+    "excecao",
+    [
+        ("B3", date(2026, 12, 7), "linha_fantasma"),  # outro tipo não muda nada
+        ("NYSE-NASDAQ", date(2026, 12, 7), "pregao_ausente_na_fonte"),  # outra bolsa
+    ],
+)
+def test_excecao_de_outro_tipo_ou_bolsa_nao_esconde_pregao_incompleto(tmp_path, excecao):
+    fato = (
+        [(t, date(2026, 12, 4)) for t in TICKERS_B3]
+        + [(t, d) for t in TICKERS_EUA for d in (date(2026, 12, 4), date(2026, 12, 7))]
+    )
+    db = caminho_warehouse(tmp_path)
+    _criar_warehouse(db, ATIVOS_PADRAO, CALENDARIO_4_E_7, fato, [excecao])
+    assert verificar_pregao_incompleto(db, date(2026, 12, 8)) == {
+        t: "2026-12-07" for t in TICKERS_B3
+    }

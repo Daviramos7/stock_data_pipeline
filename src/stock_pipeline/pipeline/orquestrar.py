@@ -180,16 +180,24 @@ def _data_iso(valor) -> str:
 
 
 def verificar_pregao_incompleto(warehouse: Path, fim_exclusivo: date) -> dict[str, str] | None:
-    """Tickers sem linha no último pregão da sua bolsa (< fim_exclusivo). None se sem warehouse."""
+    """Tickers sem linha no último pregão da sua bolsa (< fim_exclusivo). None se sem warehouse.
+
+    Pregão que a fonte reconhecidamente não tem (seed `excecoes_fonte`, tipo
+    `pregao_ausente_na_fonte`) não conta como esperado: a bolsa passa a esperar o
+    pregão anterior, o mesmo critério do teste dbt `pregao_faltando`.
+    """
     consultar = consultar_duckdb(warehouse, limite=None)
     if consultar is None:
         return None
     sql = (
         "with esperado as (\n"
-        "    select bolsa, max(data) as pregao_esperado\n"
-        "    from dim_calendario\n"
-        f"    where eh_pregao and data < cast('{fim_exclusivo.isoformat()}' as date)\n"
-        "    group by bolsa\n"
+        "    select c.bolsa, max(c.data) as pregao_esperado\n"
+        "    from dim_calendario c\n"
+        "    left join excecoes_fonte x\n"
+        "      on x.bolsa = c.bolsa and x.data = c.data and x.tipo = 'pregao_ausente_na_fonte'\n"
+        f"    where c.eh_pregao and c.data < cast('{fim_exclusivo.isoformat()}' as date)\n"
+        "      and x.bolsa is null\n"
+        "    group by c.bolsa\n"
         ")\n"
         "select a.ticker, e.pregao_esperado\n"
         "from dim_ativo a\n"
