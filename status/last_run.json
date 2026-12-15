@@ -1,14 +1,14 @@
 {
-  "iniciado_em_utc": "2026-12-14T10:07:48+00:00",
-  "iniciado_em_brt": "2026-12-14T07:07:48-03:00",
+  "iniciado_em_utc": "2026-12-15T06:42:04+00:00",
+  "iniciado_em_brt": "2026-12-15T03:42:04-03:00",
   "modo": "diario",
-  "inicio": "2026-12-07",
-  "fim_exclusivo": "2026-12-14",
+  "inicio": "2026-12-08",
+  "fim_exclusivo": "2026-12-15",
   "status": "ok",
   "etapa_falhou": null,
   "erro": null,
-  "linhas_silver": 29854,
-  "linhas_fato": 29800,
+  "linhas_silver": 29858,
+  "linhas_fato": 29804,
   "tickers_ok": [
     "AAPL",
     "BBAS3.SA",
@@ -22,7 +22,14 @@
     "WEGE3.SA"
   ],
   "tickers_falha": {},
-  "pregao_incompleto": {},
+  "pregao_incompleto": {
+    "BBAS3.SA": "2026-12-14",
+    "ITUB4.SA": "2026-12-14",
+    "MGLU3.SA": "2026-12-14",
+    "PETR4.SA": "2026-12-14",
+    "VALE3.SA": "2026-12-14",
+    "WEGE3.SA": "2026-12-14"
+  },
   "dbt": {
     "pass": 44,
     "warn": 1,
@@ -30,16 +37,16 @@
     "skip": 0
   },
   "duracao_s": {
-    "ingestao": 1.92,
-    "dbt": 6.044,
-    "export": 0.06,
-    "total": 8.049
+    "ingestao": 1.858,
+    "dbt": 5.777,
+    "export": 0.057,
+    "total": 7.717
   },
-  "commit_sha": "9c449c65e1c64084b29d9f39c4ba2e3bd55b2da8",
-  "run_url": "https://github.com/Daviramos7/stock_data_pipeline/actions/runs/49261470157",
+  "commit_sha": "077b4498bf5a415de104ca9bd91bac6405567780",
+  "run_url": "https://github.com/Daviramos7/stock_data_pipeline/actions/runs/49481383101",
   "falhas_rebaixa": {},
   "linhas_gold": {
-    "fato_cotacao_diaria": 29800,
+    "fato_cotacao_diaria": 29804,
     "dim_ativo": 10,
     "dim_calendario": 9496
   }
