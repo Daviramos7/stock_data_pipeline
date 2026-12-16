@@ -1,6 +1,6 @@
 {
-  "iniciado_em_utc": "2026-12-16T06:08:45+00:00",
-  "iniciado_em_brt": "2026-12-16T03:08:45-03:00",
+  "iniciado_em_utc": "2026-12-16T07:43:46+00:00",
+  "iniciado_em_brt": "2026-12-16T04:43:46-03:00",
   "modo": "diario",
   "inicio": "2026-12-09",
   "fim_exclusivo": "2026-12-16",
@@ -41,13 +41,13 @@
     "skip": 0
   },
   "duracao_s": {
-    "ingestao": 1.665,
-    "dbt": 5.613,
-    "export": 0.062,
-    "total": 7.37
+    "ingestao": 2.267,
+    "dbt": 7.394,
+    "export": 0.073,
+    "total": 9.766
   },
-  "commit_sha": "1d5ddb9b46a631e2118b4df2209d5ee3078ce303",
-  "run_url": "https://github.com/Daviramos7/stock_data_pipeline/actions/runs/49732163549",
+  "commit_sha": "820ef46e1cee023fc6305c1ea931149d4f3884ce",
+  "run_url": "https://github.com/Daviramos7/stock_data_pipeline/actions/runs/49746274180",
   "falhas_rebaixa": {},
   "linhas_gold": {
     "fato_cotacao_diaria": 29810,
