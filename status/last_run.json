@@ -1,9 +1,9 @@
 {
-  "iniciado_em_utc": "2026-12-15T10:07:46+00:00",
-  "iniciado_em_brt": "2026-12-15T07:07:46-03:00",
+  "iniciado_em_utc": "2026-12-16T04:21:18+00:00",
+  "iniciado_em_brt": "2026-12-16T01:21:18-03:00",
   "modo": "diario",
-  "inicio": "2026-12-08",
-  "fim_exclusivo": "2026-12-15",
+  "inicio": "2026-12-09",
+  "fim_exclusivo": "2026-12-16",
   "status": "ok",
   "etapa_falhou": null,
   "erro": null,
@@ -22,7 +22,18 @@
     "WEGE3.SA"
   ],
   "tickers_falha": {},
-  "pregao_incompleto": {},
+  "pregao_incompleto": {
+    "AAPL": "2026-12-15",
+    "BBAS3.SA": "2026-12-15",
+    "GOOGL": "2026-12-15",
+    "ITUB4.SA": "2026-12-15",
+    "MGLU3.SA": "2026-12-15",
+    "MSFT": "2026-12-15",
+    "NVDA": "2026-12-15",
+    "PETR4.SA": "2026-12-15",
+    "VALE3.SA": "2026-12-15",
+    "WEGE3.SA": "2026-12-15"
+  },
   "dbt": {
     "pass": 44,
     "warn": 1,
@@ -30,13 +41,13 @@
     "skip": 0
   },
   "duracao_s": {
-    "ingestao": 1.846,
-    "dbt": 6.055,
-    "export": 0.068,
-    "total": 7.999
+    "ingestao": 2.044,
+    "dbt": 5.292,
+    "export": 0.06,
+    "total": 7.422
   },
-  "commit_sha": "9c7ca815695a12135aca1d464460fc6dda8a3fd6",
-  "run_url": "https://github.com/Daviramos7/stock_data_pipeline/actions/runs/49515006333",
+  "commit_sha": "d98f6dc899d27e4295c7d2c29a6dc7d6168dc5b0",
+  "run_url": "https://github.com/Daviramos7/stock_data_pipeline/actions/runs/49717458436",
   "falhas_rebaixa": {},
   "linhas_gold": {
     "fato_cotacao_diaria": 29810,
