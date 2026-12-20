@@ -5,18 +5,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-20
+
 ### Corrigido
 - `pregao_incompleto` ignora pregão registrado como `pregao_ausente_na_fonte` e passa a esperar o pregão
   anterior, o mesmo critério do teste dbt `pregao_faltando` (#26).
 - Publicador de alertas renomeia a Issue aberta quando o título do alerta muda (a #8 seguia com
-  "8 linha(s)" depois de cair para 3).
+  "8 linha(s)" depois de cair para 3) (#27).
 - App: o card "Preço Atual" vira "Fechamento em dd/mm/aaaa", com a data do pregão; sem ela, faltando o
-  último pregão no gold, o fechamento anterior aparecia como atual.
+  último pregão no gold, o fechamento anterior aparecia como atual (#29).
 - App: avisa quando o último run registrou `pregao_incompleto`, citando ticker e pregão. O aviso por
-  calendário continua com limite de 2 pregões, para não alarmar toda manhã antes do run do dia.
+  calendário continua com limite de 2 pregões, para não alarmar toda manhã antes do run do dia (#29).
 - App: recarrega os módulos de `src/stock_pipeline` quando o código muda. O Streamlit Cloud reexecuta o
   `dashboard.py` novo no mesmo processo, com os módulos antigos em memória; em 14/12/2026 isso derrubou o
-  app (AttributeError) até um reboot manual.
+  app (AttributeError) até um reboot manual (#30).
 
 ## [2.0.0] - 2026-12-12
 
@@ -56,4 +58,6 @@ app passa a ler.
 
 Dashboard Streamlit que baixava as cotações do yfinance a cada acesso, sem armazenamento nem histórico.
 
+[Unreleased]: https://github.com/Daviramos7/stock_data_pipeline/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/Daviramos7/stock_data_pipeline/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/Daviramos7/stock_data_pipeline/releases/tag/v2.0.0
