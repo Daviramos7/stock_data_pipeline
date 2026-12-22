@@ -1,14 +1,14 @@
 {
-  "iniciado_em_utc": "2026-12-21T10:07:54+00:00",
-  "iniciado_em_brt": "2026-12-21T07:07:54-03:00",
+  "iniciado_em_utc": "2026-12-22T10:07:56+00:00",
+  "iniciado_em_brt": "2026-12-22T07:07:56-03:00",
   "modo": "diario",
-  "inicio": "2026-12-14",
-  "fim_exclusivo": "2026-12-21",
+  "inicio": "2026-12-15",
+  "fim_exclusivo": "2026-12-22",
   "status": "ok",
   "etapa_falhou": null,
   "erro": null,
-  "linhas_silver": 29904,
-  "linhas_fato": 29850,
+  "linhas_silver": 29914,
+  "linhas_fato": 29860,
   "tickers_ok": [
     "AAPL",
     "BBAS3.SA",
@@ -30,16 +30,16 @@
     "skip": 0
   },
   "duracao_s": {
-    "ingestao": 1.395,
-    "dbt": 7.231,
-    "export": 0.075,
-    "total": 8.736
+    "ingestao": 2.003,
+    "dbt": 6.377,
+    "export": 0.074,
+    "total": 8.488
   },
-  "commit_sha": "e53a52c076b376d544f8b5fcca5f205adc1722c3",
-  "run_url": "https://github.com/Daviramos7/stock_data_pipeline/actions/runs/50776800625",
+  "commit_sha": "7b5403a659ed7b7ce1ea1a990e3894bdd3f2a349",
+  "run_url": "https://github.com/Daviramos7/stock_data_pipeline/actions/runs/51029955021",
   "falhas_rebaixa": {},
   "linhas_gold": {
-    "fato_cotacao_diaria": 29850,
+    "fato_cotacao_diaria": 29860,
     "dim_ativo": 10,
     "dim_calendario": 9496
   }
